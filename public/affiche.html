@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Affiche QR code</title><link rel="stylesheet" href="style.css">
+<style>
+body { background: var(--soft); font-size: 17px; }
+#form { max-width: 760px; margin: auto; padding: 20px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: end; }
+#form p { grid-column: 1/-1; }
+#sheet { background: var(--coral); max-width: 760px; margin: 0 auto 40px; padding: 56px 48px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+#sheet h1 { font-size: clamp(2.6rem, 9vw, 5rem); } #sheet > p { font-size: 1.4rem; margin-top: 12px; }
+.steps { display: flex; flex-wrap: wrap; gap: 32px; margin-top: 44px; }
+.steps > div { flex: 1 1 240px; max-width: 320px; } .steps h2 { font-size: 1.6rem; margin-bottom: 14px; }
+.qr { background: #fff; padding: 32px; } .qr svg { display: block; width: 100%; height: auto; }
+.steps p { margin-top: 10px; overflow-wrap: anywhere; }
+@media print { #form { display: none; } @page { size: A4; margin: 0; } #sheet { max-width: none; min-height: 100vh; margin: 0; } }
+</style></head><body>
+<div id="form"><label><span>Nom du Wi-Fi</span><input id="ssid" type="text" autocomplete="off"></label><label><span>Mot de passe du Wi-Fi</span><input id="pass" type="text" autocomplete="off"></label><label id="addrBox"><span>Adresse du mini-PC</span><select id="addr"></select></label><button class="go" onclick="print()">Imprimer l’affiche</button><p>Le Wi-Fi sert seulement à dessiner le QR code : il n’est enregistré nulle part.</p></div>
+<div id="sheet"><h1 id="t"></h1><p>Ta photo, imprimée en quelques secondes.</p><div class="steps"><div id="w" hidden><h2>1. Rejoins le Wi-Fi</h2><div class="qr" id="q1"></div><p id="wn"></p></div><div><h2 id="h2">Prends la pose</h2><div class="qr" id="q2"></div><p id="u"></p></div></div></div>
+<script src="qrcode.js"></script><script>
+'use strict';
+const $ = (i) => document.getElementById(i); let code = '';
+const qr = (el, t) => { const q = qrcode(0, 'M'); q.addData(t, 'Byte'); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); };
+qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+const esc = (s) => s.replace(/([\\;,:"])/g, '\\$1');
+function draw() {
+  const u = `${$('addr').value}/?e=${code}`; qr($('q2'), u); $('u').textContent = u;
+  const s = $('ssid').value.trim(), p = $('pass').value; $('w').hidden = !s; $('h2').textContent = s ? '2. Prends la pose' : 'Prends la pose';
+  if (s) { qr($('q1'), `WIFI:T:${p ? 'WPA' : 'nopass'};S:${esc(s)};${p ? `P:${esc(p)};` : ''};`); $('wn').textContent = s; }
+}
+for (const i of ['ssid', 'pass', 'addr']) $(i).oninput = draw;
+fetch('/api/admin/state').then(async (r) => {
+  if (r.status === 401) { location.href = '/admin'; return; }
+  const s = await r.json(); code = s.code; $('t').textContent = s.settings.title;
+  $('addr').append(...s.addresses.map((a) => new Option(a, a))); $('addrBox').hidden = s.addresses.length < 2;
+  if (!s.addresses.length) { $('t').textContent = 'Mini-PC non connecté au réseau'; return; } draw();
+});
+</script></body></html>

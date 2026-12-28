@@ -1,0 +1,50 @@
+PHOTOBOOTH - PROTOTYPE
+
+INSTALLER (une seule fois)
+1. Installe Node.js, version LTS : https://nodejs.org
+2. Extrais tout le dossier photobooth sur le mini-PC.
+3. Double-clique sur Demarrer.bat. Si Windows pose la question du pare-feu,
+   autorise les reseaux PRIVES seulement.
+4. La page hote s'ouvre. Entre le code a 6 chiffres affiche dans la fenetre noire.
+
+FAIRE UN ESSAI SANS PAPIER
+Le mode essai est actif au depart. Ouvre "Affiche QR code", scanne avec ton
+telephone (sur le meme Wi-Fi) et envoie une photo.
+
+BRANCHER LA HITI
+1. Installe le pilote Windows HiTi et imprime une photo depuis Windows.
+2. Dans les Options d'impression de la HiTi, choisis 10x15 (4x6) sans marge par defaut.
+3. Dans la page hote : choisis la HiTi, decoche "Mode essai", enregistre.
+4. Envoie UNE photo et verifie le cadrage avant la fete.
+
+PERSONNALISER LES CADRES AVANT UNE FETE
+Page hote, bouton "Cadres". Pour une image faite ailleurs (Canva...), telecharge le
+gabarit, dessine par-dessus, laisse la zone photo TRANSPARENTE et exporte en PNG.
+Une image sans transparence sert de fond, derriere la photo.
+
+LA BORNE (invites sans smartphone)
+- Sur le mini-PC : branche une webcam, lance Demarrer.bat puis Borne.bat.
+  Accepte la camera la premiere fois. La barre Espace ou Entree declenche la photo.
+- Sur une tablette : page hote, Reglages, scanne le code "Borne sur tablette".
+  La tablette utilise alors son propre appareil photo, sans decompte.
+
+DEMARRAGE AUTOMATIQUE
+Double-clique une fois sur Demarrage-automatique.bat. Pour annuler : Win+R,
+shell:startup, supprime photobooth.cmd.
+
+METTRE A JOUR UNE ANCIENNE VERSION
+Ferme la fenetre noire, copie les nouveaux fichiers par-dessus les anciens.
+Le dossier data (photos et reglages) est conserve.
+
+BANDES DE 3 POSES
+Un tirage 10x15 contient deux bandes identiques. Pour une coupe automatique,
+installe la HiTi une 2e fois dans Windows avec la coupe en deux dans ses options,
+puis choisis-la dans "Imprimante pour les bandes". Sinon : ciseaux.
+
+A SAVOIR
+- Laisse la fenetre noire ouverte et desactive la mise en veille du mini-PC.
+- N'utilise pas un Wi-Fi "invite" qui isole les appareils entre eux.
+- Le quota est lie au navigateur : la navigation privee permet de le contourner.
+- N'ouvre pas ce prototype sur internet (pas de redirection de port sur la box).
+- Les photos sont dans data\photos, celles des fetes passees dans data\archives.
+- Code hote oublie : il s'affiche a chaque demarrage.

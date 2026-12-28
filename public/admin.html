@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hôte · Photobooth</title><link rel="stylesheet" href="style.css">
+<style>
+body { background: var(--soft); font-size: 17px; }
+#login { max-width: 380px; margin: 12vh auto; padding: 0 20px; display: grid; gap: 16px; }
+header { background: var(--coral); padding: 20px; }
+header > div { max-width: 1180px; margin: auto; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+header h1 { font-size: 1.9rem; margin-right: auto; }
+.wrap { max-width: 1180px; margin: auto; padding: 20px; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+@media (max-width: 900px) { .wrap { grid-template-columns: minmax(0, 1fr); } }
+.stats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 16px; }
+.stats b { font-size: 1.5rem; font-variant-numeric: tabular-nums; margin-right: 6px; }
+#list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 44%), 1fr)); gap: 16px; margin-top: 16px; }
+.card { background: #fff; border-radius: 16px; padding: 12px; display: grid; gap: 8px; align-content: start; }
+.card img { width: 100%; aspect-ratio: 4/5; object-fit: contain; background: var(--soft); border-radius: 8px; }
+.card .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.card button { min-height: 44px; padding: 8px 12px; font-size: .92rem; border-radius: 99px; flex: 1 1 auto; }
+.card small { font-size: .9rem; } .st { font-weight: 700; } .st.error { color: var(--bad); }
+form#settings { background: #fff; border-radius: 24px; padding: 22px; display: grid; gap: 18px; }
+#tabs { display: none; }
+@media (max-width: 900px) { #tabs { display: flex; gap: 8px; margin-bottom: -10px; } #tabs button { flex: 1; background: #fff; } #tabs button[aria-pressed=true] { background: var(--ink); color: #fff; } .wrap[data-tab=photos] #settings, .wrap[data-tab=reglages] > section { display: none; } header h1 { width: 100%; } header button, header .btn { flex: 1; padding: 10px 12px; } }
+#kq { max-width: 190px; } #kq svg { display: block; width: 100%; height: auto; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+form small { display: block; margin-top: 5px; font-size: .88rem; color: #6a4a66; }
+.danger { background: #ffe0e2; color: var(--bad); }
+</style></head><body>
+<form id="login" hidden><h1>Espace hôte</h1><label><span>Code affiché dans la fenêtre du serveur</span><input id="pin" type="password" inputmode="numeric" autocomplete="off"></label><button class="go">Entrer</button><p id="loginErr" class="note bad" role="alert" hidden></p></form>
+<div id="app" hidden>
+<header><div><h1 id="title"></h1><button id="pause" class="go"></button><a class="btn" href="/cadres">Cadres</a><a class="btn" id="poster" target="_blank">Affiche QR code</a><a class="btn" id="wall" target="_blank">Mur photo</a></div></header>
+<div class="wrap" data-tab="photos"><div id="tabs"><button type="button" data-t="photos" aria-pressed="true">Photos</button><button type="button" data-t="reglages" aria-pressed="false">Réglages</button></div><section>
+  <p class="stats" id="stats"></p>
+  <p id="alert" class="note bad" role="alert" hidden></p>
+  <div id="list"></div><p id="empty">Aucune photo pour l’instant. Ouvre l’affiche et scanne le QR code pour faire un essai.</p>
+</section>
+<form id="settings"><h2>Réglages</h2>
+  <label><span>Nom de la fête</span><input name="title" type="text" maxlength="32" required></label>
+  <label><span>Ligne du dessous</span><input name="subtitle" type="text" maxlength="40"></label>
+  <div class="two"><label><span>Tirages par invité</span><input name="quota" type="number" min="1" max="50" required></label><label><span>Papier restant</span><input name="paper" type="number" min="0" max="5000" required></label></div>
+  <label class="check"><input name="simulation" type="checkbox"><span>Mode essai (rien ne s’imprime)</span></label>
+  <label><span>Imprimante</span><select name="printer"></select></label>
+  <label><span>Imprimante pour les bandes</span><select name="stripPrinter"></select><small>Facultatif : la même HiTi installée une 2e fois dans Windows, avec la coupe en deux activée.</small></label>
+  <label><span>Copie sur le NAS</span><input name="copyDir" type="text" placeholder="\\NAS\photobooth"><small>Facultatif. Vide = pas de copie.</small></label>
+  <button class="go">Enregistrer</button><p id="saved" role="status"></p>
+  <div><h2>Borne sur tablette</h2><small style="margin:6px 0 14px">Scanne ce code avec la tablette, sur le même Wi-Fi. La borne n’a pas de quota.</small><div id="kq"></div></div>
+  <button type="button" id="reset" class="danger">Démarrer une nouvelle fête</button>
+</form></div></div>
+<script src="qrcode.js"></script><script>
+'use strict';
+const $ = (id) => document.getElementById(id), F = $('settings');
+let st = null, filled = false, paperEdited = false;
+F.elements.paper.oninput = () => { paperEdited = true; };
+async function api(p, body) {
+  const r = await fetch('/api/admin/' + p, body ? { method: 'POST', body: JSON.stringify(body) } : {});
+  const b = await r.json(); if (!r.ok) throw Object.assign(new Error(b.error), { status: r.status }); return b;
+}
+async function act(p, body) { try { render(await api(p, body)); return true; } catch (e) { alert(e.message); return false; } }
+const ST = { queued: 'Dans la file', printing: 'Impression…', printed: 'Tirée', error: 'Échec' };
+let key = '';
+function render(s) {
+  st = s; $('login').hidden = true; $('app').hidden = false;
+  $('title').textContent = s.settings.title; $('pause').textContent = s.paused ? 'Reprendre les tirages' : 'Mettre en pause';
+  $('poster').href = '/affiche'; $('wall').href = '/mur?e=' + s.code;
+  const stat = (n, t) => { const x = document.createElement('span'), b = document.createElement('b'); b.textContent = n; x.append(b, t); return x; };
+  const c = (k) => s.photos.filter((p) => p.status === k).length;
+  $('stats').replaceChildren(stat(c('queued') + c('printing'), 'en attente'), stat(c('printed'), 'tirées'), stat(s.guests, 'téléphones'), stat(s.settings.paper, 'feuilles'));
+  const kl = s.addresses[0] ? `${s.addresses[0]}/borne?b=${s.kiosk}` : '';
+  if (kl && $('kq').dataset.l !== kl) { $('kq').dataset.l = kl; const q = qrcode(0, 'M'); q.addData(kl); q.make(); $('kq').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
+  const msg = s.lastError || (s.paused ? 'Tirages en pause.' : s.settings.simulation ? 'Mode essai : les photos défilent mais rien ne sort de l’imprimante.' : '');
+  $('alert').hidden = !msg; $('alert').textContent = msg; $('alert').classList.toggle('bad', !!s.lastError);
+  $('empty').hidden = s.photos.length > 0;
+  const k = JSON.stringify(s.photos);
+  if (k !== key) { key = k; $('list').replaceChildren(...s.photos.map(card)); }
+  if (!filled) fill(); else if (!paperEdited) F.elements.paper.value = s.settings.paper;
+}
+function card(p) {
+  const d = document.createElement('div'); d.className = 'card';
+  const i = new Image(); i.loading = 'lazy'; i.src = `/photos/${p.id}.jpg`; i.alt = 'Photo de ' + (p.name || 'un invité');
+  const n = document.createElement('div'), b = document.createElement('strong'), sm = document.createElement('small');
+  b.textContent = p.isKiosk ? 'Borne' : p.name || 'Sans prénom'; sm.textContent = p.isKiosk ? '' : ` ${p.guestUsed}/${p.guestQuota} tirages`; n.append(b, sm);
+  const s = document.createElement('div'); s.className = 'st ' + p.status; s.textContent = p.error ? `${ST[p.status]} : ${p.error}` : ST[p.status];
+  const a = document.createElement('div'); a.className = 'acts';
+  const btn = (t, f, c) => { const x = document.createElement('button'); x.textContent = t; x.onclick = f; if (c) x.className = c; a.append(x); };
+  if (p.status === 'error' || p.status === 'printed') btn(p.status === 'error' ? 'Relancer' : 'Retirer une copie', () => act('retry', { id: p.id }));
+  if (!p.isKiosk) btn('+1 tirage', () => act('bonus', { id: p.id }));
+  if (p.wall) btn('Ôter du mur', () => act('wall', { id: p.id }));
+  if (p.status !== 'printing') btn('Supprimer', () => confirm('Supprimer cette photo du mini-PC ? Une copie sur le NAS n’est pas effacée.') && act('delete', { id: p.id }), 'danger');
+  d.append(i, n, s, a); return d;
+}
+async function fill() {
+  filled = true; const s = st.settings;
+  for (const k of ['title', 'subtitle', 'quota', 'paper', 'copyDir']) F.elements[k].value = s[k];
+  F.elements.simulation.checked = s.simulation;
+  const opts = (names) => { for (const k of ['printer', 'stripPrinter']) {
+    const cur = F.elements[k].value || s[k], all = [...new Set([...names, cur].filter(Boolean))];
+    F.elements[k].replaceChildren(new Option(k === 'printer' ? 'Choisir…' : 'La même', ''), ...all.map((n) => new Option(n, n))); F.elements[k].value = cur; } };
+  opts([]);
+  try { opts(await api('printers')); } catch (e) { $('saved').textContent = 'Liste des imprimantes indisponible : ' + e.message; }
+}
+F.onsubmit = async (e) => {
+  e.preventDefault(); const v = Object.fromEntries(new FormData(F)); v.simulation = F.elements.simulation.checked;
+  if (!paperEdited) v.paper = ''; // le compteur continue de vivre pendant qu'on regle
+  if (!v.simulation && !v.printer) { alert('Choisis une imprimante avant de quitter le mode essai.'); return; }
+  if (await act('settings', v)) { paperEdited = false; $('saved').textContent = 'Réglages enregistrés.'; setTimeout(() => { $('saved').textContent = ''; }, 3000); }
+};
+for (const b of document.querySelectorAll('[data-t]')) b.onclick = () => { document.querySelector('.wrap').dataset.tab = b.dataset.t; for (const x of document.querySelectorAll('[data-t]')) x.setAttribute('aria-pressed', x === b); };
+$('pause').onclick = () => act('pause', { paused: !st.paused });
+$('reset').onclick = () => confirm('Démarrer une nouvelle fête ? Les photos actuelles sont archivées sur le mini-PC, la file est vidée et le QR code change.') && act('reset', {});
+$('login').onsubmit = async (e) => { e.preventDefault(); try { await api('login', { pin: $('pin').value.trim() }); $('loginErr').hidden = true; render(await api('state')); } catch (x) { $('loginErr').textContent = x.message; $('loginErr').hidden = false; } };
+(async function poll() {
+  try { render(await api('state')); } catch (e) {
+    if (e.status === 401) { $('app').hidden = true; $('login').hidden = false; }
+    else { $('alert').hidden = false; $('alert').textContent = 'Le serveur ne répond plus. Vérifie sa fenêtre sur le mini-PC.'; }
+  }
+  setTimeout(poll, 2500);
+})();
+</script></body></html>

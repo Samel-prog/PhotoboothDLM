@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cadres · Photobooth</title><link rel="stylesheet" href="style.css">
+<style>
+body { background: #fff; font-size: 17px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; background: var(--coral); position: sticky; top: 0; z-index: 3; }
+header h1 { font-size: 1.7rem; margin-right: auto; }
+header button, header .btn { min-height: 48px; padding: 8px 18px; }
+#msg { padding: 12px 18px; } #msg:empty { display: none; }
+#list { display: flex; gap: 10px; overflow-x: auto; padding: 14px 18px; background: var(--soft); }
+#list button { flex: none; flex-direction: column; background: none; border-radius: 14px; padding: 8px; font-size: .88rem; gap: 6px; }
+#list canvas { height: 96px; box-shadow: 0 0 0 1px var(--line); } #list .off canvas { opacity: .35; }
+#list button[aria-pressed=true] { background: #fff; box-shadow: inset 0 0 0 3px var(--ink); }
+#list .new b { width: 64px; height: 96px; border: 2px dashed var(--ink); border-radius: 6px; display: grid; place-items: center; font-size: 2rem; }
+.work { display: grid; }
+#left { padding: 16px 18px; background: var(--soft); display: grid; gap: 14px; justify-items: center; align-content: start; }
+#try { background: #fff; }
+#pv { max-width: 100%; max-height: 46vh; box-shadow: 0 14px 34px #2a0e2c33; }
+.seg { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px; } .seg button { min-height: 46px; padding: 8px 16px; background: none; } .seg button[aria-pressed=true] { background: var(--ink); color: #fff; }
+#right { padding: 22px 18px 60px; display: grid; gap: 26px; align-content: start; min-width: 0; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 12px; } legend { font-size: 1.25rem; font-weight: 800; letter-spacing: -.015em; padding: 0; margin-bottom: 10px; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; } .opts button[aria-pressed=true] { background: var(--ink); color: #fff; }
+.sw button { padding: 0; width: 60px; min-height: 48px; border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); font-size: 1.2rem; }
+.cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .cols span { font-weight: 500; font-size: .95rem; }
+input[type=color] { width: 100%; height: 50px; padding: 4px; border: 2px solid var(--line); border-radius: 14px; background: #fff; cursor: pointer; }
+input[type=range] { width: 100%; height: 40px; accent-color: var(--ink); }
+.img { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); } .img div { flex: 1 1 150px; } .img small { display: block; color: #6a4a66; } .img button { min-height: 46px; padding: 8px 14px; font-size: .95rem; }
+.danger { background: #ffe0e2; color: var(--bad); }
+@media (min-width: 900px) {
+  .work { grid-template-columns: 1fr minmax(380px, 460px); align-items: start; } #left { position: sticky; top: 76px; height: calc(100vh - 76px); align-content: center; } #pv { max-height: calc(100vh - 230px); }
+}
+</style></head><body>
+<header><h1>Cadres</h1><a class="btn" href="/admin">Retour</a><button id="save" class="go">Enregistrer</button></header>
+<p id="msg" role="status"></p>
+<div id="list"></div>
+<div class="work"><div id="left"><div class="seg" id="fmt" role="group" aria-label="Format"></div><canvas id="pv" role="img" aria-label="Aperçu du tirage"></canvas><button id="try">Tester avec une vraie photo</button></div>
+<div id="right">
+  <fieldset><legend>Texte de la fête</legend><label><span>Nom</span><input id="title" type="text" maxlength="32" placeholder="Léa &amp; Karim"></label><label><span>Ligne du dessous</span><input id="subtitle" type="text" maxlength="40"></label></fieldset>
+  <fieldset><legend>Ce cadre</legend><label><span>Nom affiché aux invités</span><input id="label" type="text" maxlength="18"></label>
+    <label class="check"><input id="on" type="checkbox"><span>Proposé aux invités</span></label><label class="check"><input id="text" type="checkbox"><span>Afficher le texte de la fête</span></label></fieldset>
+  <fieldset><legend>Couleurs</legend><div class="opts sw" id="combos"></div><div class="cols"><label><span>Fond</span><input id="bg" type="color"></label><label><span>Texte</span><input id="fg" type="color"></label><label><span>Décor</span><input id="deco" type="color"></label></div></fieldset>
+  <fieldset><legend>Police</legend><div class="opts" id="fonts"></div></fieldset>
+  <fieldset><legend>Décor</legend><div class="opts" id="patterns"></div><label><span id="mLabel"></span><input id="m" type="range" min="30" max="180" step="10"></label></fieldset>
+  <fieldset><legend>Ton image</legend><p>Pour un visuel fait sur Canva ou ailleurs. Avec une zone transparente, il passe devant la photo. Sinon, il sert de fond.</p><div id="imgs"></div></fieldset>
+  <div class="opts"><button id="first">Mettre en premier</button><button id="copy">Dupliquer</button><button id="del" class="danger">Supprimer</button></div>
+</div></div>
+<input id="file" class="visually" type="file" accept="image/png,image/jpeg,image/webp" tabindex="-1" aria-hidden="true"><input id="photo" class="visually" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
+<script src="cadre.js"></script><script>
+'use strict';
+const $ = (i) => document.getElementById(i), FMT = { debout: 'Debout', couche: 'Couchée', bande: 'Bande de 3' };
+let frames = [], cur = null, fmt = 'debout', dirty = false, target = '', shots = {};
+const COMBOS = [['#ffffff', '#2a0e2c', '#ff6f4e'], ['#f7efe4', '#5a4632', '#c9a46a'], ['#123c33', '#f6e7c1', '#d4af5f'], ['#f9d9e0', '#7a1f3d', '#ffffff'], ['#14213d', '#ffffff', '#fca311'], ['#111111', '#ffffff', '#e0b84c'], ['#8fd3f4', '#0b3954', '#ffffff'], ['#5b2a86', '#ffffff', '#ffd35c']];
+
+// Photo d'exemple : deux silhouettes, pour juger le cadre sans photo reelle.
+function sample(w, h, bg) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), u = Math.min(w, h);
+  x.fillStyle = bg; x.fillRect(0, 0, w, h);
+  [[-0.2, '#c98d66', '#3b5b92'], [0.2, '#7d4f36', '#f2efe6']].forEach(([d, skin, top]) => {
+    const cx = w / 2 + d * u, cy = h * 0.5; x.fillStyle = top; x.beginPath(); x.ellipse(cx, cy + u * 0.56, u * 0.25, u * 0.36, 0, 0, 7); x.fill();
+    x.fillStyle = skin; x.beginPath(); x.ellipse(cx, cy, u * 0.13, u * 0.17, 0, 0, 7); x.fill();
+    x.strokeStyle = '#2a0e2c'; x.lineWidth = u * 0.012; x.lineCap = 'round'; x.beginPath(); x.arc(cx, cy + u * 0.03, u * 0.055, 0.3, 2.84); x.stroke();
+  });
+  return Cadre.makeShot(c, w, h);
+}
+const bandShots = [sample(900, 800, '#a9c6bd'), sample(900, 800, '#e3b7a0'), sample(900, 800, '#b9b4d8')];
+shots = { debout: [sample(1000, 1400, '#a9c6bd')], couche: [sample(1500, 1000, '#a9c6bd')], bande: bandShots };
+const opts = (f, extra) => ({ shots: shots[f], look: 'naturel', title: $('title').value || 'Notre fête', subtitle: $('subtitle').value, active: -1, ...extra });
+
+function say(t, bad) { $('msg').textContent = t; $('msg').className = t ? 'note' + (bad ? ' bad' : '') : ''; }
+function touch() { dirty = true; $('save').textContent = 'Enregistrer'; say(''); }
+function preview() { Cadre.render($('pv'), cur, fmt, opts(fmt)); }
+function list() {
+  const x = $('list').scrollLeft;
+  $('list').replaceChildren(...frames.map((f) => {
+    const b = document.createElement('button'), c = document.createElement('canvas'); Cadre.render(c, f, Cadre.fits(f, 'debout') ? 'debout' : Object.keys(f.images)[0], opts(Cadre.fits(f, 'debout') ? 'debout' : Object.keys(f.images)[0], { scale: 0.2 }));
+    b.append(c, f.on ? f.label : `${f.label} (masqué)`); b.className = f.on ? '' : 'off'; b.setAttribute('aria-pressed', f === cur); b.onclick = () => { cur = f; all(); }; return b;
+  }), Object.assign(document.createElement('button'), { className: 'new', innerHTML: '<b>+</b>Nouveau', onclick: () => add({ ...COMBO(1), label: 'Nouveau cadre', on: true, m: 80, font: 'elegante', pattern: 'uni', text: true, images: {} }) }));
+  $('list').scrollLeft = x;
+}
+const COMBO = (i) => ({ bg: COMBOS[i][0], fg: COMBOS[i][1], deco: COMBOS[i][2] });
+const newId = () => 'c' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => v.toString(16).padStart(2, '0')).join('');
+function add(f) { if (frames.length >= 24) return say('24 cadres au maximum. Supprimes-en un d’abord.', true); cur = { ...f, id: newId(), images: { ...f.images } }; frames.push(cur); touch(); all(); $('list').scrollLeft = 1e5; }
+function pills(box, items, value, pick, style) {
+  box.replaceChildren(...items.map(([k, t]) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', k === value); if (style) b.style.cssText = style(k); b.onclick = () => pick(k); return b; }));
+}
+function set(k, v) { cur[k] = v; touch(); all(); }
+function all() {
+  pills($('fmt'), Object.entries(FMT), fmt, (k) => { fmt = k; all(); });
+  for (const k of ['label', 'bg', 'fg', 'deco']) if (document.activeElement !== $(k)) $(k).value = cur[k];
+  $('on').checked = cur.on; $('text').checked = cur.text; $('m').value = cur.m || 30; $('mLabel').textContent = cur.m ? 'Largeur du bord' : 'Largeur du bord : aucun, la photo remplit tout';
+  $('combos').replaceChildren(...COMBOS.map((c, i) => { const b = document.createElement('button'); b.textContent = 'Aa'; b.setAttribute('aria-label', `Palette ${i + 1}`); b.style.cssText = `background:linear-gradient(${c[0]} 78%,${c[2]} 78%);color:${c[1]}`; b.onclick = () => { Object.assign(cur, COMBO(i)); touch(); all(); }; return b; }));
+  pills($('fonts'), Object.entries(Cadre.FONTS).map(([k, v]) => [k, v[0]]), cur.font, (k) => set('font', k), (k) => { const f = Cadre.FONTS[k]; return `font-family:${f[1]};font-weight:${f[2]};font-size:${1.05 * f[3]}rem`; });
+  pills($('patterns'), Object.entries(Cadre.PATTERNS), cur.pattern, (k) => set('pattern', k));
+  const has = Object.keys(cur.images).length;
+  $('imgs').replaceChildren(...Object.entries(FMT).map(([k, t]) => {
+    const d = document.createElement('div'), i = document.createElement('div'), s = document.createElement('small'), im = cur.images[k]; d.className = 'img';
+    s.textContent = im ? (im.over ? 'Devant la photo' : 'En fond, derrière la photo') : has ? 'Sans image, ce cadre n’est pas proposé ici' : 'Aucune image'; i.append(t, s); d.append(i);
+    const btn = (x, f) => { const b = document.createElement('button'); b.textContent = x; b.onclick = f; d.append(b); };
+    btn('Gabarit', () => template(k)); btn(im ? 'Changer' : 'Ajouter', () => { target = k; $('file').click(); });
+    if (im) btn('Retirer', () => { delete cur.images[k]; touch(); all(); }); return d;
+  }));
+  $('first').disabled = frames[0] === cur; $('del').disabled = frames.length < 2; preview(); list();
+}
+for (const k of ['label', 'bg', 'fg', 'deco']) $(k).oninput = (e) => { cur[k] = e.target.value; touch(); preview(); list(); };
+for (const k of ['on', 'text']) $(k).onchange = (e) => set(k, e.target.checked);
+for (const k of ['title', 'subtitle']) $(k).oninput = () => { touch(); preview(); list(); };
+$('m').oninput = (e) => { const v = Number(e.target.value); cur.m = v < 40 ? 0 : v; $('mLabel').textContent = cur.m ? 'Largeur du bord' : 'Largeur du bord : aucun, la photo remplit tout'; touch(); preview(); list(); };
+$('first').onclick = () => { frames = [cur, ...frames.filter((f) => f !== cur)]; touch(); all(); $('list').scrollLeft = 0; };
+$('copy').onclick = () => add({ ...cur, label: (cur.label + ' 2').slice(0, 18) });
+$('del').onclick = () => { if (!confirm(`Supprimer le cadre « ${cur.label} » ?`)) return; const i = frames.indexOf(cur); frames.splice(i, 1); cur = frames[Math.max(0, i - 1)]; touch(); all(); };
+
+// Gabarit : PNG aux bonnes dimensions, zone photo deja transparente.
+function template(k) {
+  const [w, h] = Cadre.SIZES[k], c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  x.fillStyle = cur.bg; x.fillRect(0, 0, w, h);
+  const zones = Cadre.slots({ ...cur, m: cur.m || 70, text: true }, k); for (const z of zones) x.clearRect(...z);
+  const a = document.createElement('a'); a.download = `gabarit-${k}-${w}x${h}.png`; a.href = c.toDataURL('image/png'); a.click();
+}
+async function open(file) { const u = URL.createObjectURL(file); try { const i = new Image(); i.src = u; await i.decode(); return i; } finally { setTimeout(() => URL.revokeObjectURL(u), 1000); } }
+$('file').onchange = async (e) => {
+  const file = e.target.files[0], k = target, f = cur; e.target.value = ''; if (!file) return;
+  try {
+    const img = await open(file).catch(() => { throw new Error('Cette image ne s’ouvre pas. Exporte-la en PNG ou JPEG.'); });
+    const [w, h] = Cadre.SIZES[k], c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true });
+    const z = Math.max(w / img.naturalWidth, h / img.naturalHeight), dw = img.naturalWidth * z, dh = img.naturalHeight * z; x.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    const d = x.getImageData(0, 0, w, h).data; let clear = 0; for (let i = 3; i < d.length; i += 4) if (d[i] < 128) clear++;
+    const over = clear / (w * h) > 0.03;
+    const blob = await new Promise((r) => c.toBlob(r, over ? 'image/png' : 'image/jpeg', 0.92));
+    say('Envoi de l’image…');
+    const r = await fetch('/api/admin/frame-image', { method: 'POST', body: blob }), b = await r.json(); if (!r.ok) throw new Error(b.error);
+    f.images[k] = { id: b.id, over }; await Cadre.prepare([f]); fmt = k; touch(); all();
+    if (dw > w * 1.03 || dh > h * 1.03) say(`Les bords de ton image sont coupés : ce format attend ${w} × ${h} pixels. Pars du gabarit pour un résultat exact.`, true);
+  } catch (x) { say(x.message, true); }
+};
+$('try').onclick = () => $('photo').click();
+$('photo').onchange = async (e) => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  try { const i = await open(file), s = Cadre.makeShot(i, i.naturalWidth, i.naturalHeight); shots = { debout: [s], couche: [s], bande: [s, s, s] }; all(); } catch { say('Cette photo ne s’ouvre pas.', true); }
+};
+$('save').onclick = async () => {
+  $('save').disabled = true;
+  try {
+    const r = await fetch('/api/admin/frames', { method: 'POST', body: JSON.stringify({ frames, title: $('title').value, subtitle: $('subtitle').value }) }), b = await r.json(); if (!r.ok) throw new Error(b.error);
+    dirty = false; $('save').textContent = 'Enregistré ✓'; say('');
+  } catch (x) { say('Pas enregistré. ' + x.message, true); scrollTo(0, 0); } finally { $('save').disabled = false; }
+};
+addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
+(async () => {
+  const r = await fetch('/api/admin/state'); if (r.status === 401) { location.href = '/admin'; return; }
+  const s = await r.json(); frames = s.frames; cur = frames[0]; $('title').value = s.settings.title; $('subtitle').value = s.settings.subtitle;
+  await Cadre.prepare([...frames, ...Object.keys(Cadre.FONTS).map((font) => ({ font }))]); all();
+})().catch((e) => say('Atelier indisponible : ' + e.message, true));
+</script></body></html>

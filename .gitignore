@@ -1,0 +1,4 @@
+# Photos des invites, code hote et reglages : ne jamais publier
+data/
+*.log
+node_modules/

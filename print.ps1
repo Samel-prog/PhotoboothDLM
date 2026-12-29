@@ -43,7 +43,7 @@ try {
   $deadline = (Get-Date).AddSeconds(180); $badSince = $null
   while ($true) {
     Start-Sleep -Milliseconds 1000
-    $job = Get-PrintJob -PrinterName $Printer | Where-Object { $_.DocumentName -eq $JobName } | Select-Object -First 1
+    $job = Get-PrintJob -PrinterName $Printer -ErrorAction SilentlyContinue | Where-Object { $_.DocumentName -eq $JobName } | Select-Object -First 1
     if (-not $job) { break }
     $status = [string]$job.JobStatus
     if ($status -match 'Printed|Complete') { break }

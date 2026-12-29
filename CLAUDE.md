@@ -35,9 +35,15 @@ Fond noir, verre dépoli, police Geist, boutons principaux blancs. La couleur vi
 - Une erreur d'impression met la file en pause et garde la photo.
 - Les polices et la bibliothèque de QR codes sont incluses : tout marche sans internet.
 
+## Défis et packs de Noël
+- Défis (`settings.dares`, `settings.daresOn`) : tirés au sort côté invité, le défi remplace la ligne du dessous sur le tirage.
+- Packs de Noël (traditionnel, kitsch, moderne, années 90) : `Cadre.PACKS`, choisis depuis `/cadres`. Choisir un pack masque les autres cadres sans les supprimer.
+- Un nouveau décor ou une nouvelle police s'ajoute dans `cadre.js` **et** dans la liste autorisée de `cleanFrames` (`server.js`).
+
 ## État des tests
+**Impression confirmée sur la vraie HiTi depuis le mini-PC Windows le 29/12/2026.**
 Testé automatiquement dans Chromium sous Linux, avec des photos fictives et une impression simulée.
-**Pas encore testé : Windows, `print.ps1` sur la HiTi, les fichiers .bat, de vrais téléphones et tablettes.**
+À confirmer : formats 13x18 et 15x20, démarrage automatique, borne avec webcam, tablettes.
 
 ## NE PAS exposer sur internet en l'état
 - `/borne` fait confiance à toute requête venant de `127.0.0.1`. Derrière un tunnel, tout internet aurait un accès sans quota.
@@ -45,7 +51,6 @@ Testé automatiquement dans Chromium sous Linux, avec des photos fictives et une
 - Les photos ne sont pas effacées automatiquement.
 
 ## Prochaines étapes envisagées
-1. Premier tirage réel sur la HiTi, puis ajustement du cadrage.
-2. Version « tunnel » (Cloudflare Tunnel) avec les trois points ci-dessus corrigés et le Wi-Fi local en secours. Le HTTPS débloquera la caméra en direct sur téléphone.
-3. Photo vivante : un QR code sur le tirage ouvre une courte vidéo.
-4. Location : plusieurs clients, quota solide, règles RGPD.
+1. Version « tunnel » (Cloudflare Tunnel) avec les trois points ci-dessus corrigés et le Wi-Fi local en secours. Le HTTPS débloquera la caméra en direct sur téléphone.
+2. Photo vivante : un QR code sur le tirage ouvre une courte vidéo.
+3. Location : plusieurs clients, quota solide, règles RGPD.

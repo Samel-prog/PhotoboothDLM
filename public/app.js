@@ -34,7 +34,7 @@ const POSES = 4;
 const choices = () => { const l = me.frames.filter((f) => Cadre.fits(f, format())); return l.length ? l : [PLAIN]; };
 const chosen = () => choices().find((f) => f.id === frame) || choices()[0];
 const slots = () => Cadre.slots(chosen(), format());
-const render = (canvas, { f = chosen(), l = look, scale = 1, outline = false } = {}) => Cadre.render(canvas, f, format(), { shots, look: l, title: me.title, subtitle: me.subtitle, scale, active: outline ? active : -1 });
+const render = (canvas, { f = chosen(), l = look, scale = 1, outline = false } = {}) => Cadre.render(canvas, f, format(), { shots, look: l, title: me.title, subtitle: dare || me.subtitle, scale, active: outline ? active : -1 });
 function ambient(c, src) { const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.drawImage(src, 0, 0, c.width, c.height); }
 const draw = () => render(cv, { outline: layout === 'collage' && tab === 'recadrer' });
 let framesKey = '';
@@ -82,6 +82,19 @@ $('camBack').onclick = () => { if (shots.length) edit(); else home(); };
 function shoot() { if (live) openCamera(); else $('fCam').click(); }
 all('[data-shoot]').forEach((b) => { b.onclick = () => { fresh(); shoot(); }; });
 $('pick').onclick = () => { fresh(); $('fLib').click(); };
+// ---------- Defis ----------
+let dare = '', pack = [];
+function setDare(t) {
+  dare = t;
+  all('.dare').forEach((p) => { p.textContent = t; p.classList.remove('new'); if (t) { void p.offsetWidth; p.classList.add('new'); } });
+  all('[data-dare]').forEach((b) => { b.textContent = t ? 'Un autre défi' : 'Tirer un défi'; });
+}
+function drawDare() { // on epuise la pioche avant de revoir un defi
+  pack = pack.filter((d) => me.dares.includes(d));
+  if (!pack.length) pack = me.dares.filter((d) => d !== dare || me.dares.length === 1);
+  setDare(pack.splice(Math.floor(Math.random() * pack.length), 1)[0] || '');
+}
+all('[data-dare]').forEach((b) => { b.onclick = drawDare; });
 function setLayout(l) { layout = l; all('[data-layout]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.layout === l)); }
 all('[data-layout]').forEach((b) => { b.onclick = () => setLayout(b.dataset.layout); });
 if (KIOSK) addEventListener('keydown', (e) => { // un simple bouton USB envoie Espace ou Entree
@@ -110,7 +123,7 @@ function edit() {
 }
 function refresh() {
   const m = missing(), full = m < 0;
-  $('step').textContent = full ? 'Ta photo est belle\u00a0!' : `${m} photo${m > 1 ? 's' : ''} sur ${POSES}`;
+  $('step').textContent = full ? (dare ? 'Défi relevé\u00a0!' : 'Ta photo est belle\u00a0!') : `${m} photo${m > 1 ? 's' : ''} sur ${POSES}`;
   $('next').hidden = full; $('next').textContent = `Prendre la photo ${m + 1}`;
   $('redo').hidden = !KIOSK; $('back').hidden = KIOSK; $('print').hidden = !full; $('thumbs').classList.toggle('wide', landscape());
   document.querySelector('.panel').hidden = !full;
@@ -223,7 +236,7 @@ function homeText() {
   $('left').textContent = me.left ? `Encore ${me.left} tirage${me.left > 1 ? 's' : ''} pour toi` : 'Tous tes tirages sont utilisés. L’hôte peut t’en rajouter.';
   $('left').hidden = $('pick').hidden = $('mine').hidden = KIOSK; $('camBack').hidden = KIOSK;
   all('#home button').forEach((b) => { b.disabled = !me.left; });
-  $('paused').hidden = !me.paused;
+  $('paused').hidden = !me.paused; all('[data-dare]').forEach((b) => { b.hidden = !me.dares.length; }); if (dare && !me.dares.length) setDare('');
   const key = JSON.stringify([me.photos, me.paused]);
   if (KIOSK || $('mine').dataset.key === key) return;
   $('mine').dataset.key = key;
@@ -231,7 +244,7 @@ function homeText() {
     const a = document.createElement('a'), i = new Image(); i.src = a.href = `/photos/${p.id}.jpg`; i.alt = 'Enregistrer cette photo'; a.download = 'photobooth.jpg'; a.append(i, label(p)[0]); return a;
   }));
 }
-function home() { current = null; blob = null; fresh(); setLayout('single'); homeText(); if (KIOSK && live) openCamera(); else show('home'); }
+function home() { current = null; blob = null; fresh(); setDare(''); setLayout('single'); homeText(); if (KIOSK && live) openCamera(); else show('home'); }
 
 // Borne : retour a l'accueil si plus personne ne touche l'ecran.
 let touched = Date.now();

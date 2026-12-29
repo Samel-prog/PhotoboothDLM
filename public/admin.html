@@ -34,6 +34,8 @@ form small { display: block; margin-top: 7px; font-size: .88rem; color: var(--di
   <div class="two"><label><span>Tirages par invité</span><input name="quota" type="number" min="1" max="50" required></label><label><span>Papier restant</span><input name="paper" type="number" min="0" max="5000" required></label></div>
   <label><span>Papier chargé dans la HiTi</span><select name="format"><option value="10x15">10 × 15 cm (4 × 6 pouces)</option><option value="13x18">13 × 18 cm (5 × 7 pouces)</option><option value="15x20">15 × 20 cm (6 × 8 pouces)</option></select><small>Toutes les photos sont préparées à ce format.</small></label>
   <label class="check"><input name="collage" type="checkbox"><span>Proposer aussi 4 photos sur une même feuille</span></label>
+  <label class="check"><input name="daresOn" type="checkbox"><span>Proposer des défis photo</span></label>
+  <label><span>Les défis, un par ligne</span><textarea name="dares" rows="7"></textarea><small>60 caractères au maximum. Le défi remplace la date sur le tirage.</small></label>
   <label class="check"><input name="simulation" type="checkbox"><span>Mode essai (rien ne s’imprime)</span></label>
   <label><span>Imprimante</span><select name="printer"></select></label>
   <label><span>Copie sur le NAS</span><input name="copyDir" type="text" placeholder="\\NAS\photobooth"><small>Facultatif. Vide = pas de copie.</small></label>
@@ -74,10 +76,10 @@ function card(p) {
   const i = new Image(); i.loading = 'lazy'; i.src = `/photos/${p.id}.jpg`; i.alt = 'Photo de ' + (p.name || 'un invité');
   const n = document.createElement('div'), b = document.createElement('strong'), sm = document.createElement('small');
   b.textContent = p.isKiosk ? 'Borne' : p.name || 'Sans prénom'; sm.textContent = p.isKiosk ? '' : ` ${p.guestUsed}/${p.guestQuota} tirages`; n.append(b, sm);
-  const s = document.createElement('div'); s.className = 'st ' + p.status; s.textContent = p.error ? `${ST[p.status]} : ${p.error}` : ST[p.status];
+  const s = document.createElement('div'); s.className = 'st ' + p.status; s.textContent = p.error ? `${ST[p.status]} : ${p.error}` : p.simulated && p.status === 'printed' ? 'Essai, pas imprimée' : ST[p.status];
   const a = document.createElement('div'); a.className = 'acts';
   const btn = (t, f, c) => { const x = document.createElement('button'); x.textContent = t; x.onclick = f; if (c) x.className = c; a.append(x); };
-  if (p.status === 'error' || p.status === 'printed') btn(p.status === 'error' ? 'Relancer' : 'Retirer une copie', () => act('retry', { id: p.id }));
+  if (p.status === 'error' || p.status === 'printed') btn(p.status === 'error' ? 'Relancer' : p.simulated ? 'Imprimer' : 'Retirer une copie', () => act('retry', { id: p.id }));
   if (!p.isKiosk) btn('+1 tirage', () => act('bonus', { id: p.id }));
   if (p.wall) btn('Ôter du mur', () => act('wall', { id: p.id }));
   if (p.status !== 'printing') btn('Supprimer', () => confirm('Supprimer cette photo du mini-PC ? Une copie sur le NAS n’est pas effacée.') && act('delete', { id: p.id }), 'danger');
@@ -86,7 +88,7 @@ function card(p) {
 async function fill() {
   filled = true; const s = st.settings;
   for (const k of ['title', 'subtitle', 'quota', 'paper', 'copyDir', 'format']) F.elements[k].value = s[k];
-  F.elements.simulation.checked = s.simulation; F.elements.collage.checked = s.collage;
+  F.elements.simulation.checked = s.simulation; F.elements.collage.checked = s.collage; F.elements.daresOn.checked = s.daresOn; F.elements.dares.value = s.dares.join('\n');
   const opts = (names) => { for (const k of ['printer']) {
     const cur = F.elements[k].value || s[k], all = [...new Set([...names, cur].filter(Boolean))];
     F.elements[k].replaceChildren(new Option('Choisir…', ''), ...all.map((n) => new Option(n, n))); F.elements[k].value = cur; } };
@@ -94,7 +96,7 @@ async function fill() {
   try { opts(await api('printers')); } catch (e) { $('saved').textContent = 'Liste des imprimantes indisponible : ' + e.message; }
 }
 F.onsubmit = async (e) => {
-  e.preventDefault(); const v = Object.fromEntries(new FormData(F)); v.simulation = F.elements.simulation.checked; v.collage = F.elements.collage.checked;
+  e.preventDefault(); const v = Object.fromEntries(new FormData(F)); v.simulation = F.elements.simulation.checked; v.collage = F.elements.collage.checked; v.daresOn = F.elements.daresOn.checked; v.dares = v.dares.split('\n');
   if (!paperEdited) v.paper = ''; // le compteur continue de vivre pendant qu'on regle
   if (!v.simulation && !v.printer) { alert('Choisis une imprimante avant de quitter le mode essai.'); return; }
   if (await act('settings', v)) { paperEdited = false; $('saved').textContent = 'Réglages enregistrés.'; setTimeout(() => { $('saved').textContent = ''; }, 3000); }

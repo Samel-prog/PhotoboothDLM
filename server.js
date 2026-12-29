@@ -24,6 +24,14 @@ fs.mkdirSync(PHOTOS, { recursive: true });
 fs.mkdirSync(FRAMES, { recursive: true });
 fs.mkdirSync(ARCHIVES, { recursive: true });
 
+const DARES = [
+  'La tête du pire cadeau reçu', 'Avec quelqu’un que tu connais peu', 'Imitez un renne à plusieurs', 'Le plus gros câlin de la soirée',
+  'Refais ta tête de photo de classe', 'Un sapin humain', 'Tous plus sérieux qu’au passeport', 'Le selfie le plus serré possible',
+  'Mime ton film de Noël préféré', 'Celui qui rit a perdu', 'Échangez un accessoire', 'La famille parfaite de magazine',
+  'En pleine bataille de boules de neige', 'La tête du Père Noël le 26 décembre', 'Pose de super-héros en équipe', 'Tout le monde regarde ailleurs',
+  'Avec celui qui a le plus beau pull', 'Comme si vous étiez gelés', 'Le groupe de musique du siècle', 'Avec celui qui a cuisiné',
+];
+const cleanDares = (v) => (Array.isArray(v) ? v : []).map((d) => String(d == null ? '' : d).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 60)).filter(Boolean).slice(0, 80);
 const rand = (n) => crypto.randomBytes(n).toString('hex');
 const defaults = () => ({
   pin: String(crypto.randomInt(100000, 1000000)),
@@ -34,7 +42,7 @@ const defaults = () => ({
   settings: {
     title: 'Notre fête',
     subtitle: new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }),
-    quota: 3, paper: 500, simulation: true, printer: '', format: '10x15', collage: false, copyDir: '',
+    quota: 3, paper: 500, simulation: true, printer: '', format: '10x15', collage: false, daresOn: true, dares: DARES, copyDir: '',
   },
   frames: [
     { id: 'blanc', label: 'Blanc', on: true, bg: '#ffffff', fg: '#000000', deco: '#7b5cff', m: 70, font: 'moderne', pattern: 'uni', text: true, images: {} },
@@ -101,7 +109,7 @@ async function pump() {
   p.status = 'printing'; save();
   try {
     await printPhoto(p);
-    p.status = 'printed'; delete p.error;
+    p.status = 'printed'; p.simulated = !real; delete p.error;
     if (real) state.settings.paper = Math.max(0, state.settings.paper - 1);
   } catch (e) {
     p.status = 'error'; p.error = e.message;
@@ -145,7 +153,7 @@ function readBody(req, max) {
   });
 }
 async function readJson(req) {
-  try { const v = JSON.parse((await readBody(req, 20000)).toString('utf8') || '{}'); if (v && typeof v === 'object') return v; } catch (e) { if (e.status) throw e; }
+  try { const v = JSON.parse((await readBody(req, 60000)).toString('utf8') || '{}'); if (v && typeof v === 'object') return v; } catch (e) { if (e.status) throw e; }
   throw fail(400, 'Requête illisible.');
 }
 function jpegSize(b) {
@@ -164,7 +172,7 @@ const text = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, 
 const KIOSK_ID = 'borne';
 const FRAME_FILE = /^[0-9a-f]{32}\.(png|jpg)$/;
 function cleanFrames(list) {
-  if (!Array.isArray(list) || !list.length || list.length > 24) throw fail(400, 'Il faut entre 1 et 24 cadres.');
+  if (!Array.isArray(list) || !list.length || list.length > 40) throw fail(400, 'Il faut entre 1 et 40 cadres.');
   const color = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d), one = (v, set) => (set.includes(v) ? v : set[0]), ids = new Set();
   const frames = list.map((f) => {
     if (!f || !/^[a-z0-9]{1,32}$/.test(f.id) || ids.has(f.id)) throw fail(400, 'Cadre illisible.');
@@ -178,8 +186,8 @@ function cleanFrames(list) {
     }
     return {
       id: f.id, label: text(f.label, 18) || 'Sans nom', on: !!f.on, bg: color(f.bg, '#ffffff'), fg: color(f.fg, '#2a0e2c'), deco: color(f.deco, '#ff6f4e'),
-      m: m < 40 ? 0 : Math.min(m, 180), font: one(f.font, ['moderne', 'elegante', 'manuscrite', 'retro']),
-      pattern: one(f.pattern, ['uni', 'confettis', 'pois', 'rayures', 'coeurs', 'iris']), text: !!f.text, images,
+      m: m < 40 ? 0 : Math.min(m, 180), font: one(f.font, ['moderne', 'elegante', 'manuscrite', 'retro', 'festive', 'neon', 'pixel']),
+      pattern: one(f.pattern, ['uni', 'confettis', 'pois', 'rayures', 'coeurs', 'iris', 'flocons', 'guirlande', 'pull', 'sucre', 'boules', 'paillettes', 'etoiles', 'sapins', 'aurore', 'memphis', 'pixels', 'vhs']), text: !!f.text, images,
     };
   });
   if (!frames.some((f) => f.on)) throw fail(400, 'Garde au moins un cadre proposé aux invités.');
@@ -202,6 +210,7 @@ function guestView(gid) {
   return {
     title: state.settings.title, subtitle: state.settings.subtitle, paused: state.paused,
     frames: state.frames.filter((f) => f.on), format: state.settings.format, collage: state.settings.collage,
+    dares: state.settings.daresOn ? state.settings.dares : [],
     address: addresses()[0] || '', quota: quotaFor(gid), left: Math.max(0, quotaFor(gid) - usedBy(gid)),
     name: (state.guests[gid] || {}).name || '',
     photos: state.photos.filter((p) => p.guest === gid).map((p) => {
@@ -309,7 +318,8 @@ async function adminApi(req, res, url) {
         title: text(b.title, 32) || s.title, subtitle: text(b.subtitle, 40),
         quota: int(b.quota, 1, 50, s.quota), paper: int(b.paper, 0, 5000, s.paper),
         simulation: b.simulation !== false, printer: text(b.printer, 200),
-        format: Object.hasOwn(FORMATS, b.format) ? b.format : s.format, collage: !!b.collage, copyDir: text(b.copyDir, 300),
+        format: Object.hasOwn(FORMATS, b.format) ? b.format : s.format, collage: !!b.collage,
+        daresOn: !!b.daresOn, dares: Array.isArray(b.dares) ? cleanDares(b.dares) : s.dares, copyDir: text(b.copyDir, 300),
       };
       break;
     }

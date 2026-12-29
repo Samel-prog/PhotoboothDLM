@@ -24,9 +24,13 @@ input[type=color] { width: 100%; height: 50px; padding: 5px; border: 1px solid v
 input[type=range] { width: 100%; height: 40px; }
 .img { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); } .img div { flex: 1 1 150px; } .img small { display: block; } .img button { min-height: 44px; padding: 8px 14px; font-size: .92rem; }
 .danger { color: var(--bad); }
+#packs { position: fixed; inset: 0; z-index: 9; background: #000; overflow: auto; padding: 0 20px 50px; }
+#packs .bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 0; position: sticky; top: 0; background: #000; } #packs h1 { font-size: 2rem; }
+#gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 44px 50px; max-width: 1200px; margin: 10px auto; }
+#gallery p { color: var(--dim); margin-top: 4px; } #gallery .row { display: flex; gap: 10px; margin: 16px 0; } #gallery canvas { width: calc((100% - 30px) / 4); height: auto; align-self: start; box-shadow: 0 0 0 1px #ffffff30; }
 @media (min-width: 900px) { .work { grid-template-columns: 1fr minmax(380px, 460px); align-items: start; } #left { position: sticky; top: 74px; min-height: calc(100vh - 240px); align-content: center; } #pv { max-height: calc(100vh - 400px); } }
 </style></head><body>
-<header><h1>Cadres</h1><a class="btn" href="/admin">Retour</a><button id="save" class="go">Enregistrer</button></header>
+<header><h1>Cadres</h1><a class="btn" href="/admin">Retour</a><button id="noel">Packs de Noël</button><button id="save" class="go">Enregistrer</button></header>
 <p id="msg" role="status"></p>
 <div id="list"></div>
 <div class="work"><div id="left"><div class="seg" id="fmt" role="group" aria-label="Format"></div><canvas id="pv" role="img" aria-label="Aperçu du tirage"></canvas><button id="try">Tester avec une vraie photo</button></div>
@@ -40,6 +44,7 @@ input[type=range] { width: 100%; height: 40px; }
   <fieldset><legend>Ton image</legend><p>Pour un visuel fait sur Canva ou ailleurs. Avec une zone transparente, il passe devant la photo. Sinon, il sert de fond.</p><div id="imgs"></div></fieldset>
   <div class="opts"><button id="first">Mettre en premier</button><button id="copy">Dupliquer</button><button id="del" class="danger">Supprimer</button></div>
 </div></div>
+<div id="packs" role="dialog" aria-modal="true" aria-label="Packs de Noël" hidden><div class="bar"><h1>Packs de Noël</h1><button id="close">Fermer</button></div><div id="gallery"></div></div>
 <input id="file" class="visually" type="file" accept="image/png,image/jpeg,image/webp" tabindex="-1" aria-hidden="true"><input id="photo" class="visually" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
 <script src="cadre.js"></script><script>
 'use strict';
@@ -75,7 +80,7 @@ function list() {
 }
 const COMBO = (i) => ({ bg: COMBOS[i][0], fg: COMBOS[i][1], deco: COMBOS[i][2] });
 const newId = () => 'c' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => v.toString(16).padStart(2, '0')).join('');
-function add(f) { if (frames.length >= 24) return say('24 cadres au maximum. Supprimes-en un d’abord.', true); cur = { ...f, id: newId(), images: { ...f.images } }; frames.push(cur); touch(); all(); $('list').scrollLeft = 1e5; }
+function add(f) { if (frames.length >= 40) return say('40 cadres au maximum. Supprimes-en un d’abord.', true); cur = { ...f, id: newId(), images: { ...f.images } }; frames.push(cur); touch(); all(); $('list').scrollLeft = 1e5; }
 function pills(box, items, value, pick, style) {
   box.replaceChildren(...items.map(([k, t]) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', k === value); if (style) b.style.cssText = style(k); b.onclick = () => pick(k); return b; }));
 }
@@ -101,6 +106,26 @@ for (const k of ['label', 'bg', 'fg', 'deco']) $(k).oninput = (e) => { cur[k] = 
 for (const k of ['on', 'text']) $(k).onchange = (e) => set(k, e.target.checked);
 for (const k of ['title', 'subtitle']) $(k).oninput = () => { touch(); preview(); list(); };
 $('m').oninput = (e) => { const v = Number(e.target.value); cur.m = v < 40 ? 0 : v; $('mLabel').textContent = cur.m ? 'Largeur du bord' : 'Largeur du bord : aucun, la photo remplit tout'; touch(); preview(); list(); };
+$('noel').onclick = async () => {
+  $('packs').hidden = false; $('close').focus();
+  await Cadre.prepare(Cadre.PACKS.flatMap((p) => p.frames));
+  $('gallery').replaceChildren(...Cadre.PACKS.map((p) => {
+    const d = document.createElement('section'), h = document.createElement('h2'), t = document.createElement('p'), row = document.createElement('div'), b = document.createElement('button');
+    h.textContent = p.label; t.textContent = p.hint; row.className = 'row'; b.textContent = 'Utiliser ce pack'; b.className = 'go'; b.onclick = () => usePack(p);
+    row.append(...p.frames.map((f) => { const c = document.createElement('canvas'); c.setAttribute('role', 'img'); c.setAttribute('aria-label', f.label); Cadre.render(c, f, 'debout', opts('debout', { scale: 0.25 })); return c; }));
+    d.append(h, t, row, b); return d;
+  }));
+};
+$('close').onclick = () => { $('packs').hidden = true; };
+addEventListener('keydown', (e) => { if (e.key === 'Escape') $('packs').hidden = true; });
+function usePack(p) { // un cadre deja present garde les retouches de l'hote
+  const chosen = p.frames.map((n) => frames.find((f) => f.id === n.id) || { ...n, images: {} }), rest = frames.filter((f) => !chosen.includes(f));
+  if (chosen.length + rest.length > 40) { $('packs').hidden = true; return say('Trop de cadres : supprimes-en quelques-uns d’abord.', true); }
+  for (const f of chosen) f.on = true;
+  for (const f of rest) f.on = false;
+  frames = [...chosen, ...rest]; cur = chosen[0]; fmt = 'debout'; $('packs').hidden = true; touch(); all(); $('list').scrollLeft = 0; scrollTo(0, 0);
+  say(`Pack ${p.label} prêt. Tes autres cadres sont masqués, pas supprimés. Pense à enregistrer.`);
+}
 $('first').onclick = () => { frames = [cur, ...frames.filter((f) => f !== cur)]; touch(); all(); $('list').scrollLeft = 0; };
 $('copy').onclick = () => add({ ...cur, label: (cur.label + ' 2').slice(0, 18) });
 $('del').onclick = () => { if (!confirm(`Supprimer le cadre « ${cur.label} » ?`)) return; const i = frames.indexOf(cur); frames.splice(i, 1); cur = frames[Math.max(0, i - 1)]; touch(); all(); };

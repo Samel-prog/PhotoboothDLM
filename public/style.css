@@ -2,6 +2,9 @@
 @font-face { font-family: Manuscrite; src: url(font-manuscrite.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: Elegante; src: url(font-elegante.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: Retro; src: url(font-retro.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Festive; src: url(font-festive.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Pixel; src: url(font-pixel.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Neon; src: url(font-neon.woff2) format('woff2'); font-display: swap; }
 :root { --fg: #f5f5f7; --dim: #a6a6ae; --panel: #1c1c1f; --glass: #ffffff1f; --line: #ffffff24; --bad: #ff9a94; --iris: conic-gradient(from 210deg, #7b5cff, #35d0ff, #7ff0c8, #ffd08a, #ff6fae, #7b5cff); color-scheme: dark; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
@@ -9,14 +12,15 @@ body { margin: 0; font: 450 17px/1.42 Geist, -apple-system, system-ui, sans-seri
 h1 { font-size: clamp(2.7rem, 12.5vw, 4.6rem); line-height: .98; letter-spacing: -.052em; font-weight: 650; margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
 h2 { font-size: 1.45rem; letter-spacing: -.03em; line-height: 1.12; font-weight: 620; margin: 0; }
 p { margin: 0; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button, .btn { border: 0; border-radius: 99px; padding: 12px 22px; min-height: 50px; font-weight: 560; letter-spacing: -.01em; cursor: pointer; background: var(--glass); color: var(--fg); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 10px; text-align: center; touch-action: manipulation; transition: transform .15s, background .15s; }
 button:active { transform: scale(.97); }
 button:disabled { opacity: .4; cursor: default; transform: none; }
 .go { background: #fff; color: #000; }
 .big { width: 100%; min-height: 60px; font-size: 1.15rem; }
 :focus-visible { outline: 3px solid #35d0ff; outline-offset: 3px; }
-input[type=text], input[type=number], input[type=password], select { width: 100%; min-height: 52px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 14px; background: #ffffff12; }
+input[type=text], input[type=number], input[type=password], select, textarea { width: 100%; min-height: 52px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 14px; background: #ffffff12; }
+textarea { resize: vertical; line-height: 1.5; }
 select option { background: var(--panel); color: var(--fg); }
 input::placeholder { color: var(--dim); opacity: 1; }
 label > span { display: block; font-weight: 560; margin-bottom: 7px; }

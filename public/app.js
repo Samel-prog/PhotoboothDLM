@@ -29,17 +29,19 @@ const cv = $('cv'), LOOKS = Cadre.LOOKS, makeShot = Cadre.makeShot;
 const PLAIN = { id: 'simple', label: 'Classique', bg: '#ffffff', fg: '#2a0e2c', deco: '#ffffff', m: 70, font: 'moderne', pattern: 'uni', text: true, images: {} };
 const format = () => Cadre.format(layout, shots[0]);
 const landscape = () => format() === 'couche';
-const size = () => (landscape() ? [1800, 1200] : [1200, 1800]);
+const size = () => Cadre.SIZES[format()];
+const POSES = 4;
 const choices = () => { const l = me.frames.filter((f) => Cadre.fits(f, format())); return l.length ? l : [PLAIN]; };
 const chosen = () => choices().find((f) => f.id === frame) || choices()[0];
 const slots = () => Cadre.slots(chosen(), format());
 const render = (canvas, { f = chosen(), l = look, scale = 1, outline = false } = {}) => Cadre.render(canvas, f, format(), { shots, look: l, title: me.title, subtitle: me.subtitle, scale, active: outline ? active : -1 });
-const draw = () => render(cv, { outline: layout === 'strip' && tab === 'recadrer' });
+function ambient(c, src) { const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.drawImage(src, 0, 0, c.width, c.height); }
+const draw = () => render(cv, { outline: layout === 'collage' && tab === 'recadrer' });
 let framesKey = '';
 async function syncFrames() { // l'hote peut changer les cadres pendant la fete
-  const key = JSON.stringify([me.frames, me.title, me.subtitle]);
+  const key = JSON.stringify([me.frames, me.title, me.subtitle, me.format, me.collage]);
   if (key === framesKey) return;
-  framesKey = key; await Cadre.prepare(me.frames);
+  framesKey = key; Cadre.setPaper(me.format); all('.seg').forEach((s) => { s.hidden = !me.collage; }); await Cadre.prepare(me.frames);
   if (visible() === 'edit' && !fingers.size) refresh();
 }
 function fit() {
@@ -62,10 +64,10 @@ async function openCamera() {
 }
 async function snap() {
   if (shooting || !stream) return;
-  shooting = true; const run = camRun, n = layout === 'strip' ? 3 : 1, only = shots.length ? active : -1;
+  shooting = true; const run = camRun, n = layout === 'collage' ? POSES : 1, only = shots.length ? active : -1;
   $('cam').classList.add('shooting');
   for (let i = only < 0 ? 0 : only; i < (only < 0 ? n : only + 1); i++) {
-    if (n > 1) { $('poseNo').hidden = false; $('poseNo').textContent = `Pose ${i + 1} sur 3`; }
+    if (n > 1) { $('poseNo').hidden = false; $('poseNo').textContent = `Photo ${i + 1} sur ${n}`; }
     for (let k = 3; k; k--) { $('count').textContent = k; await wait(900); if (run !== camRun) return; }
     $('count').textContent = ''; const v = $('video');
     if (!v.videoWidth) { stopCamera(); return home(); }
@@ -101,22 +103,22 @@ $('fLib').onchange = (e) => load(e.target);
 
 // ---------- Creation ----------
 function fresh() { look = 'naturel'; frame = ''; tab = 'cadre'; shots = []; active = 0; sending = false; $('wall').checked = false; }
-const missing = () => (layout === 'strip' ? [0, 1, 2].findIndex((i) => !shots[i]) : shots[0] ? -1 : 0);
+const missing = () => (layout === 'collage' ? [0, 1, 2, 3].findIndex((i) => !shots[i]) : shots[0] ? -1 : 0);
 function edit() {
   if (missing() >= 0) active = missing();
   show('edit'); refresh(); fit();
 }
 function refresh() {
   const m = missing(), full = m < 0;
-  $('step').textContent = full ? 'Ta photo est belle\u00a0!' : `Pose ${m} sur 3, c’est fait`;
-  $('next').hidden = full; $('next').textContent = `Prendre la pose ${m + 1}`;
+  $('step').textContent = full ? 'Ta photo est belle\u00a0!' : `${m} photo${m > 1 ? 's' : ''} sur ${POSES}`;
+  $('next').hidden = full; $('next').textContent = `Prendre la photo ${m + 1}`;
   $('redo').hidden = !KIOSK; $('back').hidden = KIOSK; $('print').hidden = !full; $('thumbs').classList.toggle('wide', landscape());
   document.querySelector('.panel').hidden = !full;
   const tabs = { cadre: 'Cadre', couleurs: 'Couleurs', recadrer: 'Recadrer' };
   $('tabs').replaceChildren(...Object.entries(tabs).map(([k, t]) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', k === tab); b.onclick = () => { tab = k; refresh(); }; return b; }));
   const crop = tab === 'recadrer'; $('crop').hidden = !crop; $('thumbs').hidden = crop;
   $('replace').hidden = KIOSK;
-  if (crop) { $('zoom').value = shots[active] ? shots[active].zoom : 1; $('retake').textContent = layout === 'strip' ? `Refaire la pose ${active + 1}` : 'Reprendre'; }
+  if (crop) { $('zoom').value = shots[active] ? shots[active].zoom : 1; $('retake').textContent = layout === 'collage' ? `Refaire la photo ${active + 1}` : 'Reprendre'; }
   else {
     const isFrame = tab === 'cadre', items = isFrame ? choices().map((f) => [f.id, f]) : Object.entries(LOOKS);
     $('thumbs').replaceChildren(...items.map(([k, v]) => {
@@ -127,6 +129,7 @@ function refresh() {
     }));
   }
   draw(); fit();
+  const s = shots.find(Boolean); if (s) ambient($('amb'), s.small);
 }
 $('next').onclick = () => { active = missing(); shoot(); };
 $('retake').onclick = shoot;
@@ -138,7 +141,7 @@ const fingers = new Map(); let pinch = 0;
 const at = (e) => { const b = cv.getBoundingClientRect(), [w, h] = size(); return [(e.clientX - b.left) * w / b.width, (e.clientY - b.top) * h / b.height]; };
 const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
 cv.onpointerdown = (e) => {
-  const p = at(e), x = layout === 'strip' ? p[0] % 600 : p[0];
+  const p = at(e), x = p[0];
   if (!fingers.size) {
     const i = slots().findIndex(([a, b, w, h]) => x >= a && x <= a + w && p[1] >= b && p[1] <= b + h);
     if (i < 0 || !shots[i]) return;
@@ -173,7 +176,7 @@ async function send() {
   try {
     await Cadre.prepare([chosen()]);
     if (!Cadre.ready(chosen(), format())) throw new Error('Ce cadre n’a pas fini de charger. Réessaie, ou choisis-en un autre.');
-    const c = document.createElement('canvas'); render(c);
+    const c = document.createElement('canvas'); render(c, { scale: Cadre.k }); ambient($('amb2'), c);
     const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.93));
     if (!b) throw new Error('La photo n’a pas pu être préparée. Réessaie.');
     // Meme image renvoyee apres une coupure : meme identifiant, donc un seul tirage.
@@ -248,4 +251,4 @@ async function poll() {
   setTimeout(poll, 2500);
 }
 setLayout('single');
-document.fonts.load('800 40px Brico').finally(poll);
+document.fonts.load('700 40px Geist').finally(poll);

@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Affiche QR code</title><link rel="stylesheet" href="style.css">
 <style>
-body { background: var(--soft); font-size: 17px; }
-#form { max-width: 760px; margin: auto; padding: 20px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: end; }
-#form p { grid-column: 1/-1; }
-#sheet { background: var(--coral); max-width: 760px; margin: 0 auto 40px; padding: 56px 48px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-#sheet h1 { font-size: clamp(2.6rem, 9vw, 5rem); } #sheet > p { font-size: 1.4rem; margin-top: 12px; }
-.steps { display: flex; flex-wrap: wrap; gap: 32px; margin-top: 44px; }
-.steps > div { flex: 1 1 240px; max-width: 320px; } .steps h2 { font-size: 1.6rem; margin-bottom: 14px; }
-.qr { background: #fff; padding: 32px; } .qr svg { display: block; width: 100%; height: auto; }
-.steps p { margin-top: 10px; overflow-wrap: anywhere; }
-@media print { #form { display: none; } @page { size: A4; margin: 0; } #sheet { max-width: none; min-height: 100vh; margin: 0; } }
+#form { max-width: 760px; margin: auto; padding: 24px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: end; }
+#form p { grid-column: 1/-1; color: var(--dim); }
+#sheet { background: #fff; color: #000; max-width: 760px; margin: 0 auto 40px; padding: 64px 56px; position: relative; overflow: hidden; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+#sheet::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 18px; background: linear-gradient(90deg, #7b5cff, #35d0ff, #7ff0c8, #ffd08a, #ff6fae); }
+#sheet h1 { font-size: clamp(3rem, 11vw, 6rem); } #sheet > p { font-size: 1.5rem; margin-top: 16px; }
+.steps { display: flex; flex-wrap: wrap; gap: 40px; margin-top: 60px; }
+.steps > div { flex: 1 1 240px; max-width: 320px; } .steps h2 { font-size: 1.6rem; margin-bottom: 10px; }
+.qr { background: #fff; padding: 26px 26px 26px 0; } .qr svg { display: block; width: 100%; height: auto; }
+.steps p { overflow-wrap: anywhere; font-size: .95rem; }
+@media print { body { background: #fff; } #form { display: none; } @page { size: A4; margin: 0; } #sheet { max-width: none; min-height: 100vh; margin: 0; } }
 </style></head><body>
 <div id="form"><label><span>Nom du Wi-Fi</span><input id="ssid" type="text" autocomplete="off"></label><label><span>Mot de passe du Wi-Fi</span><input id="pass" type="text" autocomplete="off"></label><label id="addrBox"><span>Adresse du mini-PC</span><select id="addr"></select></label><button class="go" onclick="print()">Imprimer l’affiche</button><p>Le Wi-Fi sert seulement à dessiner le QR code : il n’est enregistré nulle part.</p></div>
 <div id="sheet"><h1 id="t"></h1><p>Ta photo, imprimée en quelques secondes.</p><div class="steps"><div id="w" hidden><h2>1. Rejoins le Wi-Fi</h2><div class="qr" id="q1"></div><p id="wn"></p></div><div><h2 id="h2">Prends la pose</h2><div class="qr" id="q2"></div><p id="u"></p></div></div></div>

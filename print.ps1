@@ -2,7 +2,9 @@
 param(
   [Parameter(Mandatory=$true)][string]$File,
   [Parameter(Mandatory=$true)][string]$Printer,
-  [string]$JobName = 'photobooth'
+  [string]$JobName = 'photobooth',
+  [int]$PaperW = 400,
+  [int]$PaperH = 600
 )
 $ErrorActionPreference = 'Stop'
 try {
@@ -12,6 +14,12 @@ try {
   $doc.PrinterSettings.PrinterName = $Printer
   if (-not $doc.PrinterSettings.IsValid) { throw "Imprimante introuvable : $Printer" }
   $doc.DocumentName = $JobName
+  # Choisit le papier demande si le pilote n'est pas deja regle dessus (centiemes de pouce).
+  $fits = { param($p) ([Math]::Abs([Math]::Min($p.Width, $p.Height) - $PaperW) -le 30) -and ([Math]::Abs([Math]::Max($p.Width, $p.Height) - $PaperH) -le 30) }
+  if (-not (& $fits $doc.DefaultPageSettings.PaperSize)) {
+    $paper = $doc.PrinterSettings.PaperSizes | Where-Object { (& $fits $_) -and ($_.PaperName -notmatch 'split|cut|2up|x\s*2$|/\s*2') } | Select-Object -First 1
+    if ($paper) { $doc.DefaultPageSettings.PaperSize = $paper }
+  }
   $doc.PrintController = New-Object System.Drawing.Printing.StandardPrintController
   $doc.add_PrintPage({
     param($s, $e)

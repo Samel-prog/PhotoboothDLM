@@ -1,14 +1,13 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mur photo</title><link rel="stylesheet" href="style.css">
 <style>
-#wall figure { break-inside: avoid; }
-body { height: 100vh; overflow: hidden; display: grid; grid-template-columns: 34vw 1fr; }
-aside { padding: 5vh 3vw; display: flex; flex-direction: column; justify-content: space-between; }
-h1 { font-size: 5vw; } aside p { font-size: 1.7vw; margin-top: 1.5vh; }
-#qr { background: #fff; padding: 2vw; width: 18vw; } #qr svg { display: block; width: 100%; height: auto; }
-#wall { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2vh; padding: 3vh 2vw; align-content: start; }
-#wall figure { margin: 0; animation: in .7s cubic-bezier(.2,.8,.2,1); } #wall img { width: 100%; display: block; border: .5vw solid #fff; }
-@keyframes in { from { transform: translateY(-30%); opacity: 0; } }
+body { height: 100vh; overflow: hidden; display: grid; grid-template-columns: 34vw 1fr; background: radial-gradient(circle at 0 100%, #35206e, #0b0a18 34vw, #000 60vw); }
+aside { padding: 6vh 3.4vw; display: flex; flex-direction: column; justify-content: space-between; }
+h1 { font-size: 5.6vw; } aside p { font-size: 1.6vw; margin-top: 1.8vh; }
+#qr { background: #fff; padding: 1.8vw; width: 17vw; border-radius: 1.6vw; } #qr svg { display: block; width: 100%; height: auto; }
+#wall { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.4vh; padding: 4vh 2.4vw; align-content: start; }
+#wall figure { margin: 0; animation: in .8s cubic-bezier(.2,.8,.2,1); } #wall img { width: 100%; display: block; }
+@keyframes in { from { transform: scale(.8); opacity: 0; } }
 </style></head><body><aside><div><h1 id="t"></h1><p id="s"></p></div><div><div id="qr"></div><p id="cta">Scanne, pose, imprime.</p></div></aside><div id="wall"></div>
 <script src="qrcode.js"></script><script>
 'use strict';

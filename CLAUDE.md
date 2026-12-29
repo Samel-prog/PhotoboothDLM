@@ -12,7 +12,7 @@ Un photobooth léger, sans abonnement, avec le moins de gestion possible, utilis
 ## Ce qui existe
 | Page | Rôle |
 |---|---|
-| `/` | Invité : photo ou 3 poses, cadre, couleurs, recadrage, impression, suivi de la file |
+| `/` | Invité : photo ou collage de 4, cadre, couleurs, recadrage, impression, suivi de la file |
 | `/borne` | Borne à un bouton, sans quota, pour les invités sans smartphone |
 | `/admin` | Hôte : file, réglages, quota, papier, pause, relance |
 | `/cadres` | Atelier de cadres : couleurs, polices, décors, images |
@@ -23,7 +23,11 @@ Un photobooth léger, sans abonnement, avec le moins de gestion possible, utilis
 - `public/cadre.js` : dessin du tirage, partagé par l'appli invité et l'atelier. Le montage se fait dans le navigateur, pour soulager le mini-PC.
 - `public/app.js` : appli invité et borne.
 - `print.ps1` : impression Windows sans fenêtre, avec suivi de la file du pilote. Garder ce fichier en ASCII.
-- Tirage : JPEG de 1200x1800 ou 1800x1200 (10x15 cm à 300 dpi). Une bande est imprimée en double.
+- Papier : la P525L n'imprime que des feuilles entières de 10x15, 13x18 ou 15x20 cm (4x6, 5x7, 6x8 pouces). **Pas de bandes photomaton.** L'hôte choisit le format du rouleau (`settings.format`). Le tirage est un JPEG à 300 dpi, debout ou couché.
+- Collage de 4 photos sur une feuille, désactivé par défaut (`settings.collage`).
+
+## Direction visuelle
+Fond noir, verre dépoli, police Geist, boutons principaux blancs. La couleur vient de la photo (lumière ambiante) et de l'objectif irisé, seule signature. Ne pas ajouter d'autres couleurs d'accent.
 
 ## Choix à respecter
 - L'accord pour le mur photo est demandé à chaque photo, jamais coché d'avance.

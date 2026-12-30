@@ -22,7 +22,10 @@ async function api(path, opts = {}) {
   return b;
 }
 const SCREENS = ['home', 'cam', 'edit', 'done', 'blocked'];
-function show(id) { for (const s of SCREENS) $(s).hidden = s !== id; $('veil').hidden = $('wordVeil').hidden = true; scrollTo(0, 0); if (id !== 'cam') stopCamera(); }
+function show(id) { for (const s of SCREENS) $(s).hidden = s !== id; $('veil').hidden = $('wordVeil').hidden = true; scrollTo(0, 0); if (id !== 'cam') stopCamera();
+  // Le bouton retour du telephone ramene a l'accueil au lieu de quitter l'appli.
+  if (!KIOSK && ['cam', 'edit', 'done'].includes(id) && !(history.state && history.state.photobooth)) history.pushState({ photobooth: 1 }, '');
+}
 const visible = () => SCREENS.find((s) => !$(s).hidden);
 
 // ---------- Tirage : 10x15 cm a 300 dpi, debout ou couche selon la photo (voir cadre.js) ----------
@@ -103,7 +106,7 @@ function dareButtons() {
   if (!me) return;
   all('[data-dare]').forEach((b) => { b.hidden = !me.dares.length; (b.querySelector('b') || b).textContent = kid ? 'Pour les grands' : dare ? 'Un autre défi' : 'Tirer un défi'; });
   all('[data-kid]').forEach((b) => { b.hidden = !me.kids; (b.querySelector('b') || b).textContent = kid ? 'Un autre défi' : b.dataset.kid || 'Défi enfant'; });
-  document.body.classList.toggle('kid', !!kid); document.body.classList.toggle('has-dare', !!dare); all('.ages').forEach((s) => { s.hidden = !kid; }); all('[data-age]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.age === kid));
+  document.body.classList.toggle('kid', !!kid); document.body.classList.toggle('has-dare', !!dare); $('dareHome').hidden = !dare; $('camBack').hidden = KIOSK && !dare; all('.ages').forEach((s) => { s.hidden = !kid; }); all('[data-age]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.age === kid));
   all('[data-listen]').forEach((b) => { b.hidden = !kid || !talk; });
   $('wallText').textContent = kid ? 'Un parent est d’accord pour montrer la photo sur l’écran de la fête' : 'Montrer aussi ma photo sur l’écran de la fête';
 }
@@ -114,7 +117,9 @@ function drawDare(who) { // on epuise la pioche avant de revoir un defi
   pack = pack.filter((d) => list.includes(d));
   if (!pack.length) pack = list.filter((d) => d !== lastLine || list.length === 1);
   lastLine = pack.splice(Math.floor(Math.random() * pack.length), 1)[0] || ''; setDare(lastLine);
+  if (!KIOSK && !(history.state && history.state.photobooth)) history.pushState({ photobooth: 1 }, '');
 }
+$('dareHome').onclick = () => { kid = ''; setDare(''); };
 all('[data-dare]').forEach((b) => { b.onclick = () => drawDare(''); });
 all('[data-kid]').forEach((b) => { b.onclick = () => drawDare(age); });
 all('[data-age]').forEach((b) => { b.onclick = () => { age = b.dataset.age; drawDare(age); }; });
@@ -198,7 +203,12 @@ cv.onpointermove = (e) => {
   draw();
 };
 cv.onpointerup = cv.onpointercancel = (e) => { fingers.delete(e.pointerId); };
-$('back').onclick = () => { if (!sending) home(); };
+const leave = () => !sending && (visible() !== 'edit' || !shots.some(Boolean) || confirm('Revenir à l’accueil ? Cette photo ne sera pas gardée.'));
+$('back').onclick = () => { if (leave()) home(); };
+addEventListener('popstate', () => {
+  if (KIOSK || !me || ['home', 'blocked'].includes(visible())) { $('wordVeil').hidden = true; if (dare) { kid = ''; setDare(''); } return; }
+  if (!$('veil').hidden && !sending) { $('veil').hidden = true; history.pushState({ photobooth: 1 }, ''); } else if (leave()) home(); else history.pushState({ photobooth: 1 }, '');
+});
 $('redo').onclick = () => { if (!sending) home(); };
 
 // ---------- Envoi ----------
@@ -315,7 +325,15 @@ function status() {
   $('out').className = 'out ' + p.status;
   $('again').textContent = KIOSK ? 'Au suivant !' : me.left ? `Une autre photo (reste ${me.left})` : 'Retour à l’accueil';
 }
-$('again').onclick = () => home();
+$('again').onclick = $('doneHome').onclick = () => home();
+// Une photo deja envoyee se rouvre dans l'appli, avec son suivi et le bouton pour la garder.
+async function openPhoto(id) {
+  try {
+    const r = await fetch(`/photos/${id}.jpg`); if (!r.ok) throw new Error(); blob = await r.blob();
+    current = id; $('outImg').src = `/photos/${id}.jpg`; $('out').className = 'out printed'; $('share').hidden = false; $('keep').hidden = true;
+    await $('outImg').decode().catch(() => {}); ambient($('amb2'), $('outImg')); show('done'); status();
+  } catch { alert('Cette photo ne s’ouvre pas. Vérifie que tu es sur le Wi-Fi de la fête.'); }
+}
 $('share').onclick = async () => {
   const file = new File([blob], 'photobooth.jpg', { type: 'image/jpeg' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -324,14 +342,13 @@ $('share').onclick = async () => {
 function homeText() {
   $('title').textContent = $('camTitle').textContent = me.title; $('camSub').textContent = me.subtitle; document.title = me.title;
   $('left').innerText = `Encore\n${me.left} tirage${me.left > 1 ? 's' : ''}`; $('left').hidden = KIOSK || !me.left; $('none').hidden = !!me.left;
-  $('pick').hidden = KIOSK; $('mineBtn').hidden = KIOSK || !me.photos.length; $('mineBtn').textContent = `Mes photos (${me.photos.length})`; $('camBack').hidden = KIOSK;
-  all('#home button').forEach((b) => { b.disabled = !me.left && !['word', 'mineBtn'].includes(b.id); }); $('word').hidden = KIOSK || !me.word;
+  $('pick').hidden = KIOSK; $('mineBtn').hidden = KIOSK || !me.photos.length; $('mineBtn').textContent = `Mes photos (${me.photos.length})`;   all('#home button').forEach((b) => { b.disabled = !me.left && !['word', 'mineBtn', 'dareHome'].includes(b.id) && !b.closest('#mine'); }); $('word').hidden = KIOSK || !me.word;
   $('paused').hidden = !me.paused; if (dare && !(kid ? me.kids : me.dares.length)) { kid = ''; setDare(''); } dareButtons();
   const key = JSON.stringify([me.photos, me.paused]);
   if (KIOSK || $('mine').dataset.key === key) return;
   $('mine').dataset.key = key;
   $('mine').replaceChildren(...me.photos.map((p) => {
-    const a = document.createElement('a'), i = new Image(); i.src = a.href = `/photos/${p.id}.jpg`; i.alt = 'Enregistrer cette photo'; a.download = 'photobooth.jpg'; a.append(i, label(p)[0]); return a;
+    const a = document.createElement('button'), i = new Image(); i.src = `/photos/${p.id}.jpg`; i.alt = 'Ouvrir cette photo'; a.onclick = () => openPhoto(p.id); a.append(i, label(p)[0]); return a;
   }));
 }
 $('mineBtn').onclick = () => { const open = $('mine').hidden; $('mine').hidden = !open; $('mineBtn').setAttribute('aria-expanded', open); if (open) $('mine').scrollIntoView({ block: 'end', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };

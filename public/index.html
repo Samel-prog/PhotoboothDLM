@@ -19,6 +19,7 @@
 .colA, .colB { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .colA { flex: 1; }
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; padding: 0 8px 6px; }
 #home h1 { font-size: clamp(1.9rem, 9.2vw, 2.6rem); min-width: 0; } #left { flex: none; color: #c9c9d0; font-size: .95rem; line-height: 1.25; text-align: right; }
+#dareHome { flex: none; min-height: 48px; padding: 8px 18px; } .has-dare #left { display: none; }
 .shot { flex: 1 1 auto; min-height: 206px; max-height: 340px; padding: 0; border-radius: 34px; background: #19191d; position: relative; overflow: hidden; display: block; text-align: left; isolation: isolate; }
 .shot .lens { --s: min(78vw, 306px); position: absolute; right: -58px; top: -34px; box-shadow: none; transition: opacity .25s; }
 .shot .cap { position: absolute; left: 22px; bottom: 20px; font-size: 1.95rem; font-weight: 650; line-height: 1; letter-spacing: -.045em; }
@@ -43,7 +44,7 @@
 .seg { display: inline-flex; padding: 4px; background: var(--glass); border-radius: 99px; }
 .seg button { background: none; min-height: 46px; padding: 8px 22px; } .seg button[aria-pressed=true] { background: #fff; color: #000; }
 #mine { display: flex; gap: 14px; overflow-x: auto; margin: 0 -16px; padding: 8px 16px; } #mine:empty { display: none; }
-#mine a { flex: none; width: 92px; color: var(--dim); text-decoration: none; font-size: .88rem; line-height: 1.2; }
+#mine button { background: none; padding: 0; border-radius: 0; min-height: 0; flex-direction: column; align-items: flex-start; gap: 0; text-align: left; font-weight: 450; flex: none; width: 92px; color: var(--dim); text-decoration: none; font-size: .88rem; line-height: 1.2; }
 #mine img { width: 92px; height: 122px; object-fit: contain; object-position: bottom left; display: block; margin-bottom: 7px; }
 /* Camera en direct */
 #cam { position: relative; overflow: hidden; background: #000; height: 100vh; height: 100dvh; }
@@ -89,8 +90,8 @@ input[type=range] { width: 100%; height: 40px; margin: 0; }
 .wrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; } .wrow button { min-height: 44px; padding: 8px 16px; }
 #wWho { display: grid; gap: 10px; } #wWho div { display: flex; flex-wrap: wrap; gap: 8px; } #wWho button { min-height: 44px; padding: 8px 16px; }
 /* Suivi */
-#done { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 22px; align-items: center; text-align: center; padding: calc(44px + env(safe-area-inset-top)) max(24px, calc(50vw - 256px)) 24px; }
-#done > :not(.amb) { position: relative; } .amb#amb2 { opacity: .5; }
+#done { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 22px; align-items: center; text-align: center; padding: calc(82px + env(safe-area-inset-top)) max(24px, calc(50vw - 256px)) 24px; }
+#done > :not(.amb) { position: relative; } #done > #doneHome { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 16px; min-height: 48px; padding: 8px 18px; background: #ffffff2e; z-index: 2; } .amb#amb2 { opacity: .5; }
 .printer { width: 300px; } .slot { height: 5px; background: linear-gradient(90deg, #7b5cff, #35d0ff, #7ff0c8, #ffd08a, #ff6fae); border-radius: 9px; position: relative; z-index: 1; box-shadow: 0 0 26px #35d0ff8c; }
 .out { overflow: hidden; height: min(350px, 44vh); margin: -2px 24px 0; }
 .out img { max-width: 230px; max-height: 340px; display: block; margin: auto; transform: translateY(-88%); transition: transform 1.4s cubic-bezier(.3,.7,.3,1); }
@@ -131,7 +132,7 @@ input[type=range] { width: 100%; height: 40px; margin: 0; }
 <main>
 <section id="home" class="screen" hidden>
   <div class="colA">
-    <div class="head"><h1 id="title"></h1><p id="left"></p></div>
+    <div class="head"><h1 id="title"></h1><p id="left"></p><button id="dareHome" hidden><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l7-6 7 6v8h-5v-5H8v5H3z"/></svg>Accueil</button></div>
     <p id="none" class="note" hidden>Tous tes tirages sont utilisés. L’hôte peut t’en rajouter.</p>
     <p id="paused" class="note" hidden>L’imprimante fait une pause. Ta photo sortira à la reprise.</p>
     <button class="shot" data-shoot><span class="lens" aria-hidden="true"><span class="glass"><svg viewBox="-50 -50 100 100"><g class="iris"><path d="M0-46 39.8-23 39.8 23 0 46-39.8 23-39.8-23Z"/><path class="b" d="M0-46 20-94M39.8-23 91-30M39.8 23 71 64M0 46-20 94M-39.8 23-91 30M-39.8-23-71-64"/></g></svg></span></span><span class="dare" aria-live="polite"></span><span class="cap">Prendre <br>la photo</span></button>
@@ -153,17 +154,18 @@ input[type=range] { width: 100%; height: 40px; margin: 0; }
   <div id="camTop"><h1 id="camTitle"></h1><p class="sub" id="camSub"></p><p class="dare" aria-live="polite"></p></div>
   <div id="camBar"><div class="seg ages" role="group" aria-label="Âge de l’enfant" hidden><button data-age="p">1–3 ans</button><button data-age="m">4–6 ans</button><button data-age="g">7–9 ans</button></div><div class="seg" role="group" aria-label="Format"><button data-layout="single">1 photo</button><button data-layout="collage">4 photos</button></div>
     <button class="shutter" id="snap"><span class="lens" aria-hidden="true"><span class="glass"><svg viewBox="-50 -50 100 100"><g class="iris"><path d="M0-46 39.8-23 39.8 23 0 46-39.8 23-39.8-23Z"/><path class="b" d="M0-46 20-94M39.8-23 91-30M39.8 23 71 64M0 46-20 94M-39.8 23-91 30M-39.8-23-71-64"/></g></svg></span></span><span>Touche ici</span></button>
-    <div class="pills"><button data-listen hidden>Écouter</button><button data-dare hidden>Tirer un défi</button><button data-kid hidden>Défi enfant</button><button id="camBack">Retour</button></div></div>
+    <div class="pills"><button data-listen hidden>Écouter</button><button data-dare hidden>Tirer un défi</button><button data-kid hidden>Défi enfant</button><button id="camBack"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l7-6 7 6v8h-5v-5H8v5H3z"/></svg>Accueil</button></div></div>
   <div id="poseNo" hidden></div><div id="count" aria-live="assertive"></div><div id="flash"></div>
 </section>
 <section id="edit" hidden>
-  <div class="top"><h2 id="step"></h2><button id="back">Annuler</button></div>
+  <div class="top"><h2 id="step"></h2><button id="back"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l7-6 7 6v8h-5v-5H8v5H3z"/></svg>Accueil</button></div>
   <div id="stage"><canvas class="amb" id="amb" width="12" height="18" aria-hidden="true"></canvas><canvas id="cv" width="1200" height="1800" role="img" aria-label="Aperçu de ton tirage"></canvas></div>
   <div class="panel"><div class="tabs" id="tabs" role="group" aria-label="Personnaliser"></div><div id="body"><div class="thumbs" id="thumbs"></div>
     <div id="crop" hidden><label><span class="visually">Zoom</span><input id="zoom" type="range" min="1" max="3" step="0.01"></label><div><button id="retake">Reprendre</button><button id="replace">Autre photo</button></div></div></div></div>
   <div class="cta"><button id="redo" hidden>Recommencer</button><button id="next" class="go big" hidden></button><button id="print" class="go big">Imprimer</button></div>
 </section>
 <section id="done" class="screen" hidden><canvas class="amb" id="amb2" width="12" height="18" aria-hidden="true"></canvas>
+  <button id="doneHome"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l7-6 7 6v8h-5v-5H8v5H3z"/></svg>Accueil</button>
   <div class="printer"><div class="slot"></div><div class="out" id="out"><img id="outImg" alt="Ton tirage"></div></div>
   <div aria-live="polite"><h2 id="stTitle"></h2><p id="stText" class="sub"></p></div>
   <div id="keep" hidden><div id="keepQr"></div><p>Scanne pour la garder sur ton téléphone, si tu es sur le Wi-Fi de la fête.</p></div>

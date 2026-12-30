@@ -38,6 +38,8 @@ Accueil en tuiles (choisi le 30/12/2026) : grande tuile photo, violet = défi, m
 - Une erreur d'impression met la file en pause et garde la photo.
 - Les polices et la bibliothèque de QR codes sont incluses : tout marche sans internet.
 
+- Un bouton « Accueil » sur chaque écran invité, y compris quand un défi est affiché. Le bouton retour du téléphone ramène à l'accueil (`history.pushState`), il ne quitte pas l'appli.
+
 ## Rendus photo
 - `Cadre.LOOKS` : naturel, noir et blanc, chaleureux, doux, instantané, argentique, ancien. Le grain est calculé sur la photo, le vignettage et les poussières sur le cadre. Ne pas utiliser le nom « Polaroid », c'est une marque.
 

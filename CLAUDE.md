@@ -38,6 +38,9 @@ Accueil en tuiles (choisi le 30/12/2026) : grande tuile photo, violet = défi, m
 - Une erreur d'impression met la file en pause et garde la photo.
 - Les polices et la bibliothèque de QR codes sont incluses : tout marche sans internet.
 
+## Rendus photo
+- `Cadre.LOOKS` : naturel, noir et blanc, chaleureux, doux, instantané, argentique, ancien. Le grain est calculé sur la photo, le vignettage et les poussières sur le cadre. Ne pas utiliser le nom « Polaroid », c'est une marque.
+
 ## Défis et packs de Noël
 - Défis (`settings.dares`, `settings.daresOn`) : tirés au sort côté invité, le défi remplace la ligne du dessous sur le tirage.
 - Packs de Noël (traditionnel, kitsch, moderne, années 90) : `Cadre.PACKS`, choisis depuis `/cadres`. Choisir un pack masque les autres cadres sans les supprimer.

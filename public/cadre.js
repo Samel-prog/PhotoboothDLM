@@ -33,7 +33,9 @@ const Cadre = (() => {
     { ...fr('', 'Arc-en-ciel', '#c9ebff', '#1f4a7a', '#ffd35c', 140, 'festive', 'arcenciel'), id: 'kidarc' },
     { ...fr('', 'Espace', '#1b1c5a', '#ffffff', '#ff7a59', 140, 'festive', 'espace'), id: 'kidespace' },
   ];
-  const LOOKS = { naturel: 'Naturel', nb: 'Noir et blanc', chaud: 'Chaleureux', doux: 'Doux' };
+  const LOOKS = { naturel: 'Naturel', nb: 'Noir et blanc', chaud: 'Chaleureux', doux: 'Doux', instant: 'Instantané', argentique: 'Argentique', ancien: 'Ancien' };
+  const GRAIN = { instant: 13, argentique: 30, ancien: 42 };
+  let noise = null; // bruit fixe : le grain ne bouge pas quand on recadre
   // Papiers de la HiTi P525L a 300 dpi. On dessine toujours sur 1200 de large, puis on agrandit de k.
   const PAPERS = { '10x15': [1800, 1], '13x18': [1680, 1.25], '15x20': [1600, 1.5] };
   const SIZES = {}; let k300 = 1;
@@ -70,11 +72,18 @@ const Cadre = (() => {
     const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
     const x = c.getContext('2d'); x.drawImage(src, 0, 0);
     const im = x.getImageData(0, 0, c.width, c.height), d = im.data;
+    const grain = GRAIN[l] || 0, cell = Math.max(1, Math.round(Math.max(c.width, c.height) / 1000)), W = c.width;
+    if (grain && !noise) { let s = 11; const q = () => (s = (s * 16807) % 2147483647) / 2147483647; noise = Float32Array.from({ length: 512 * 512 }, () => q() + q() - 1); }
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i], g = d[i + 1], b = d[i + 2], y = 0.3 * r + 0.59 * g + 0.11 * b;
       if (l === 'nb') d[i] = d[i + 1] = d[i + 2] = (y - 128) * 1.12 + 130;
       else if (l === 'chaud') { d[i] = r * 1.05 + 8; d[i + 1] = g * 1.01 + 3; d[i + 2] = b * 0.88 + 4; }
-      else { d[i] = (r * 0.8 + y * 0.2) * 0.86 + 34; d[i + 1] = (g * 0.8 + y * 0.2) * 0.86 + 30; d[i + 2] = (b * 0.8 + y * 0.2) * 0.86 + 34; }
+      else if (grain) {
+        const p = i >> 2, n = noise[((Math.floor(p / W / cell) & 511) << 9) | (Math.floor((p % W) / cell) & 511)] * grain * (0.55 + 0.45 * (1 - Math.abs(y - 128) / 128));
+        if (l === 'instant') { d[i] = (r * 0.82 + y * 0.18) * 0.84 + 38 + n; d[i + 1] = (g * 0.82 + y * 0.18) * 0.85 + 30 + n; d[i + 2] = (b * 0.76 + y * 0.24) * 0.68 + 48 + n; }
+        else if (l === 'argentique') { const k = (v) => { const t = v / 255; return (t * t * (3 - 2 * t) * 0.45 + t * 0.55) * 238 + 12; }; d[i] = k(r) * 1.03 + 3 + n; d[i + 1] = k(g) + n; d[i + 2] = k(b) * 0.92 + 5 + n; }
+        else { const t = (y - 128) * 0.96 + 134; d[i] = t * 0.9 + 32 + n; d[i + 1] = t * 0.82 + 20 + n; d[i + 2] = t * 0.65 + 14 + n; }
+      } else { d[i] = (r * 0.8 + y * 0.2) * 0.86 + 34; d[i + 1] = (g * 0.8 + y * 0.2) * 0.86 + 30; d[i + 2] = (b * 0.8 + y * 0.2) * 0.86 + 34; }
     }
     x.putImageData(im, 0, 0); return c;
   }
@@ -83,6 +92,17 @@ const Cadre = (() => {
     c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c;
   };
   const makeShot = (src, w, h) => { const img = scaled(src, w, h, 2400); return { img, small: scaled(img, img.width, img.height, 260), looks: {}, zoom: 1, x: 0, y: 0 }; };
+  // Bords assombris, fuite de lumiere, poussieres : poses sur le cadre, donc intacts apres recadrage.
+  function aged(c, l, x, y, w, h) {
+    const cx = x + w / 2, cy = y + h / 2, z = Math.hypot(w, h) / 2, dark = { instant: '44', argentique: '4d', ancien: '8c' }[l];
+    let g = c.createRadialGradient(cx, cy, z * 0.5, cx, cy, z); g.addColorStop(0, '#1a0c0600'); g.addColorStop(1, '#1a0c06' + dark); c.fillStyle = g; c.fillRect(x, y, w, h);
+    if (l === 'instant') { g = c.createRadialGradient(x + w, y, 0, x + w, y, z * 1.05); g.addColorStop(0, '#ffb26b66'); g.addColorStop(1, '#ffb26b00'); c.fillStyle = g; c.fillRect(x, y, w, h); }
+    if (l === 'ancien') {
+      let s = 23; const q = () => (s = (s * 16807) % 2147483647) / 2147483647; c.lineCap = 'round';
+      for (let i = 0; i < 34; i++) { c.fillStyle = '#fff6e0' + (i % 3 ? '70' : 'b0'); c.beginPath(); c.arc(x + q() * w, y + q() * h, 0.8 + q() * 2.4, 0, 7); c.fill(); }
+      for (let i = 0; i < 5; i++) { const a = x + q() * w, b = y + q() * h * 0.7; c.strokeStyle = '#fff6e04d'; c.lineWidth = 1 + q(); c.beginPath(); c.moveTo(a, b); c.quadraticCurveTo(a + q() * 14 - 7, b + 60, a + q() * 10 - 5, b + 60 + q() * h * 0.25); c.stroke(); }
+    }
+  }
   function photo(c, s, [x, y, w, h], l, thumb) {
     c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
     if (!s) { c.fillStyle = '#ecd5cf'; c.fillRect(x, y, w, h); }
@@ -91,6 +111,7 @@ const Cadre = (() => {
       const k = Math.max(w / img.width, h / img.height) * s.zoom, dw = img.width * k, dh = img.height * k;
       s.x = Math.min(0.5, Math.max(-0.5, s.x)); s.y = Math.min(0.5, Math.max(-0.5, s.y));
       c.drawImage(img, x + (w - dw) / 2 + s.x * (dw - w), y + (h - dh) / 2 + s.y * (dh - h), dw, dh);
+      if (GRAIN[l]) aged(c, l, x, y, w, h);
     }
     c.restore();
   }

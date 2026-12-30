@@ -2,7 +2,7 @@
 // Dessin d'un tirage : partage par l'appli des invites et l'atelier des cadres.
 const Cadre = (() => {
   const FONTS = { moderne: ['Moderne', 'Geist', 700, 0.96], elegante: ['Élégante', 'Elegante', 700, 0.92], manuscrite: ['Manuscrite', 'Manuscrite', 400, 1.3], retro: ['Rétro', 'Retro', 400, 0.88], festive: ['Festive', 'Festive', 400, 1.12], neon: ['Néon', 'Neon', 400, 0.8], pixel: ['Pixel', 'Pixel', 400, 0.56] };
-  const PATTERNS = { uni: 'Uni', confettis: 'Confettis', pois: 'Pois', rayures: 'Rayures', coeurs: 'Cœurs', iris: 'Irisé', flocons: 'Flocons', guirlande: 'Guirlande', pull: 'Pull moche', sucre: 'Sucre d’orge', boules: 'Boules', paillettes: 'Paillettes', etoiles: 'Étoiles', sapins: 'Sapins', aurore: 'Aurore', memphis: 'Années 90', pixels: 'Pixels', vhs: 'VHS' };
+  const PATTERNS = { uni: 'Uni', confettis: 'Confettis', pois: 'Pois', rayures: 'Rayures', coeurs: 'Cœurs', iris: 'Irisé', flocons: 'Flocons', guirlande: 'Guirlande', pull: 'Pull moche', sucre: 'Sucre d’orge', boules: 'Boules', paillettes: 'Paillettes', etoiles: 'Étoiles', sapins: 'Sapins', aurore: 'Aurore', memphis: 'Années 90', pixels: 'Pixels', vhs: 'VHS', animaux: 'Animaux', arcenciel: 'Arc-en-ciel', espace: 'Espace' };
   // Motif tricote, 8 mailles de large. d = couleur du decor, t = couleur du texte.
   const KNIT = ['d...d...', '.d.d.d.d', '..d...d.', '', '....t...', '...ttt..', '..ttttt.', '...ttt..', '..ttttt.', '.ttttttt', '....t...', '', '..d...d.', '.d.d.d.d', 'd...d...', '', '.tt.tt..', 'ttttttt.', 'ttttttt.', '.ttttt..', '..ttt...', '...t....', ''];
   // Petits dessins 8 bits : d = decor, t = texte, r = rouge, j = jaune.
@@ -26,6 +26,12 @@ const Cadre = (() => {
     { id: 'annees90', label: 'Années 90', hint: 'Cassettes, pixels et couleurs qui piquent', frames: [
       fr('memphis', 'Générique TV', '#5b2bd1', '#ffffff', '#2ad4d4', 130, 'neon', 'memphis'), fr('pixel', 'Console', '#0d0d33', '#ffffff', '#2fbf5b', 140, 'pixel', 'pixels'),
       fr('vhs', 'Cassette VHS', '#17171c', '#f4f1e6', '#ff8a1f', 110, 'neon', 'vhs')] },
+  ];
+  // Cadres reserves au parcours enfant : toujours proposes en premier quand un defi enfant est tire.
+  const KIDS = [
+    { ...fr('', 'Animaux', '#bfe9d6', '#23483c', '#ff9b54', 140, 'festive', 'animaux'), id: 'kidanimaux' },
+    { ...fr('', 'Arc-en-ciel', '#c9ebff', '#1f4a7a', '#ffd35c', 140, 'festive', 'arcenciel'), id: 'kidarc' },
+    { ...fr('', 'Espace', '#1b1c5a', '#ffffff', '#ff7a59', 140, 'festive', 'espace'), id: 'kidespace' },
   ];
   const LOOKS = { naturel: 'Naturel', nb: 'Noir et blanc', chaud: 'Chaleureux', doux: 'Doux' };
   // Papiers de la HiTi P525L a 300 dpi. On dessine toujours sur 1200 de large, puis on agrandit de k.
@@ -104,6 +110,44 @@ const Cadre = (() => {
     }
     const any = (l) => l[Math.floor(r() * l.length)];
     const star = (x, y, z) => { c.beginPath(); for (let a = 0; a < 8; a++) { const q = a % 2 ? z * 0.22 : z, t = a * Math.PI / 4; c.lineTo(x + Math.sin(t) * q, y - Math.cos(t) * q); } c.fill(); };
+    const dot = (x, y, z, k, zy = z) => { c.fillStyle = k; c.beginPath(); c.ellipse(x, y, z, zy, 0, 0, 7); c.fill(); };
+    if (f.pattern === 'animaux') {
+      const faces = [
+        () => { for (const s of [-1, 1]) { dot(s * 27, -27, 14, '#8b5a3c'); dot(s * 27, -27, 7, '#e8b98f'); } dot(0, 0, 38, '#8b5a3c'); dot(0, 13, 17, '#e8b98f', 13); }, // ours
+        () => { for (const s of [-1, 1]) { c.fillStyle = f.deco; c.beginPath(); c.moveTo(s * 35, -46); c.lineTo(s * 37, -8); c.lineTo(s * 8, -30); c.fill(); } dot(0, 0, 38, f.deco); dot(0, 13, 15, '#fff3e4', 11); }, // chat
+        () => { for (const s of [-1, 1]) { dot(s * 15, -42, 10, '#ffffff', 27); dot(s * 15, -40, 5, '#ffb3c7', 18); } dot(0, 2, 36, '#ffffff'); for (const s of [-1, 1]) dot(s * 22, 14, 7, '#ffd0dc'); }, // lapin
+        () => { for (const s of [-1, 1]) dot(s * 27, -27, 14, '#23232a'); dot(0, 0, 38, '#ffffff'); for (const s of [-1, 1]) dot(s * 15, -4, 11, '#23232a', 13); }, // panda
+        () => { for (const s of [-1, 1]) dot(s * 20, -28, 15, '#4fb45f'); dot(0, 4, 38, '#4fb45f', 33); for (const s of [-1, 1]) dot(s * 20, -28, 9, '#ffffff'); }, // grenouille
+      ];
+      for (let y = 66, n = 0; y < h + 40; y += 122, n++) for (let x = 64, q = n; x < w + 40; x += 119, q++) {
+        const k = (q * 2 + n) % 5; c.save(); c.translate(x, y); c.rotate(r() * 0.3 - 0.15); faces[k]();
+        const ey = k === 4 ? -28 : -5, ex = k === 4 ? 20 : 14; for (const s of [-1, 1]) { dot(s * ex, ey, 4.5, k === 3 ? '#ffffff' : '#23232a'); }
+        if (k !== 4) dot(0, 8, 5, k === 2 ? '#ff8fae' : '#23232a', 4);
+        c.strokeStyle = '#23232a'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.arc(0, k === 4 ? 4 : 11, k === 4 ? 16 : 7, 0.35, 2.8); c.stroke(); c.restore();
+      }
+      return;
+    }
+    if (f.pattern === 'arcenciel') {
+      for (let y = 78, n = 0; y < h + 60; y += 150, n++) for (let x = n % 2 ? 150 : 72, q = n; x < w + 60; x += 158, q++) {
+        c.save(); c.translate(x, y); c.rotate(r() * 0.24 - 0.12);
+        if (q % 3 < 2) { ['#ff5d5d', '#ffa63d', '#ffe04a', '#53cf7d', '#4aa8ff', '#a06bff'].forEach((k, i) => { c.strokeStyle = k; c.lineWidth = 7.5; c.beginPath(); c.arc(0, 18, 56 - i * 7, Math.PI, 0); c.stroke(); }); for (const s of [-1, 1]) for (const [a, b, z] of [[0, 0, 13], [-12, 5, 10], [12, 5, 10]]) dot(s * 38 + a, 20 + b, z, '#ffffff'); }
+        else { c.fillStyle = f.deco; c.beginPath(); for (let a = 0; a < 10; a++) { const z = a % 2 ? 17 : 38, t = a * Math.PI / 5; c.lineTo(Math.sin(t) * z, -Math.cos(t) * z); } c.closePath(); c.lineJoin = 'round'; c.fill(); dot(-7, -3, 3.4, '#23232a'); dot(7, -3, 3.4, '#23232a'); }
+        c.restore();
+      }
+      return;
+    }
+    if (f.pattern === 'espace') {
+      for (let i = 0; i < w * h / 4200; i++) dot(r() * w, r() * h, 1.5 + r() * 3, '#ffffffb0');
+      for (let y = 72, n = 0; y < h + 40; y += 136, n++) for (let x = 68, q = n * 2; x < w + 40; x += 133, q++) {
+        c.save(); c.translate(x, y); const k = q % 4;
+        if (k === 0) { c.rotate(0.5); c.fillStyle = '#ffd35c'; c.beginPath(); c.moveTo(-9, 32); c.lineTo(0, 54); c.lineTo(9, 32); c.fill(); c.fillStyle = f.deco; c.beginPath(); c.moveTo(-15, 8); c.lineTo(-29, 34); c.lineTo(29, 34); c.lineTo(15, 8); c.fill(); dot(0, -4, 17, '#ffffff', 38); dot(0, -10, 8, '#58b6ff'); }
+        else if (k === 1) { dot(0, 0, 30, '#ffb14a'); c.strokeStyle = '#ffe3a8'; c.lineWidth = 7; c.beginPath(); c.ellipse(0, 0, 50, 13, -0.35, -0.3, 3.45); c.stroke(); }
+        else if (k === 2) { dot(0, 0, 32, '#6fd6c3'); dot(-10, -9, 8, '#4cb3a1'); dot(12, 6, 6, '#4cb3a1'); dot(-6, 15, 4, '#4cb3a1'); }
+        else { c.fillStyle = '#ffd35c'; star(0, 0, 32); }
+        c.restore();
+      }
+      return;
+    }
     if (f.pattern === 'sucre') {
       c.fillStyle = f.deco; c.save(); c.rotate(-Math.PI / 4); const l = w + h;
       for (let x = -l; x < l; x += 120) { c.fillRect(x, -l, 58, 3 * l); c.fillRect(x + 82, -l, 10, 3 * l); }
@@ -221,6 +265,17 @@ const Cadre = (() => {
   }
   // Une image faite pour un autre papier est recadree, jamais deformee.
   function cover(c, img, w, h) { const k = Math.max(w / img.naturalWidth, h / img.naturalHeight), a = img.naturalWidth * k, b = img.naturalHeight * k; c.drawImage(img, (w - a) / 2, (h - b) / 2, a, b); }
+  function note(c, f, n, w, h, wide) {
+    const max = Math.min(w - 200, w - 2 * f.m - 70), [y, size, y1, gap, px0] = wide ? [h - 165, 70, h - 110, 46, 42] : [h - 232, 84, h - 162, 56, 50];
+    words(c, f, n.head, w / 2, y, max, size, true);
+    let px = px0, lines;
+    do {
+      c.font = `500 ${px}px Geist, sans-serif`; lines = [''];
+      for (const word of n.body.split(' ')) { const l = lines[lines.length - 1], t = l ? l + ' ' + word : word; if (l && c.measureText(t).width > max) lines.push(word); else lines[lines.length - 1] = t; }
+      px -= 2;
+    } while ((lines.length > 2 || lines.some((l) => c.measureText(l).width > max)) && px > 18);
+    lines.forEach((l, i) => c.fillText(l, w / 2, y1 + i * gap + (lines.length === 1 ? gap / 3 : 0)));
+  }
   function side(c, f, fmt, o, thumb) {
     const [w, h] = SIZES[fmt], r = slots(f, fmt), im = (f.images || {})[fmt], pic = im && images.get(im.id), bare = !f.m && fmt !== 'collage';
     c.save(); c.beginPath(); c.rect(0, 0, w, h); c.clip();
@@ -234,7 +289,7 @@ const Cadre = (() => {
     if (pic && im.over) cover(c, pic, w, h);
     if (f.text) {
       c.fillStyle = f.fg; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-      { const wide = fmt === 'couche'; words(c, f, o.title, w / 2, h - (wide ? 125 : 190), Math.min(w - 260, w - 2 * f.m - 70), wide ? 92 : 104, true); words(c, f, o.subtitle, w / 2, h - (wide ? 62 : 112), Math.min(w - 260, w - 2 * f.m - 70), 46); }
+      if (o.note) note(c, f, o.note, w, h, fmt === 'couche'); else { const wide = fmt === 'couche'; words(c, f, o.title, w / 2, h - (wide ? 125 : 190), Math.min(w - 260, w - 2 * f.m - 70), wide ? 92 : 104, true); words(c, f, o.subtitle, w / 2, h - (wide ? 62 : 112), Math.min(w - 260, w - 2 * f.m - 70), 46); }
     }
     c.restore();
   }
@@ -245,5 +300,5 @@ const Cadre = (() => {
     side(c, f, fmt, o, scale < 0.5);
     if (o.active >= 0) { const [x, y, a, b] = slots(f, fmt)[o.active]; c.strokeStyle = '#35d0ff'; c.lineWidth = 12; c.strokeRect(x, y, a, b); }
   }
-  return { FONTS, PATTERNS, PACKS, LOOKS, SIZES, PAPERS, setPaper, get k() { return k300; }, prepare, format, fits, ready, slots, makeShot, render };
+  return { FONTS, PATTERNS, PACKS, KIDS, LOOKS, SIZES, PAPERS, setPaper, get k() { return k300; }, prepare, format, fits, ready, slots, makeShot, render };
 })();

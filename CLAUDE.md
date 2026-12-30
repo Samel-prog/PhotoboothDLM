@@ -16,6 +16,7 @@ Un photobooth léger, sans abonnement, avec le moins de gestion possible, utilis
 | `/borne` | Borne à un bouton, sans quota, pour les invités sans smartphone |
 | `/admin` | Hôte : file, réglages, quota, papier, pause, relance |
 | `/cadres` | Atelier de cadres : couleurs, polices, décors, images |
+| `/livre` | Livre d'or de l'hôte, mis en page pour le PDF |
 | `/affiche`, `/mur` | QR codes à imprimer, mur photo pour une TV |
 
 ## Architecture
@@ -27,7 +28,9 @@ Un photobooth léger, sans abonnement, avec le moins de gestion possible, utilis
 - Collage de 4 photos sur une feuille, désactivé par défaut (`settings.collage`).
 
 ## Direction visuelle
-Fond noir, verre dépoli, police Geist, boutons principaux blancs. La couleur vient de la photo (lumière ambiante) et de l'objectif irisé, seule signature. Ne pas ajouter d'autres couleurs d'accent.
+Fond noir, verre dépoli, police Geist, boutons principaux blancs. La couleur vient de la photo (lumière ambiante) et de l'objectif irisé, seule signature.
+
+Accueil en tuiles (choisi le 30/12/2026) : grande tuile photo, violet = défi, menthe = enfants, rouge = mot. Ces couleurs désignent une fonction et ne servent qu'à l'accueil. Le défi tiré s'affiche dans la tuile photo. Les hauteurs s'adaptent, car les barres du navigateur réduisent l'écran.
 
 ## Choix à respecter
 - L'accord pour le mur photo est demandé à chaque photo, jamais coché d'avance.
@@ -38,6 +41,10 @@ Fond noir, verre dépoli, police Geist, boutons principaux blancs. La couleur vi
 ## Défis et packs de Noël
 - Défis (`settings.dares`, `settings.daresOn`) : tirés au sort côté invité, le défi remplace la ligne du dessous sur le tirage.
 - Packs de Noël (traditionnel, kitsch, moderne, années 90) : `Cadre.PACKS`, choisis depuis `/cadres`. Choisir un pack masque les autres cadres sans les supprimer.
+- Parcours enfant (`settings.kidsOn`, `settings.kids` : `p` 1-3 ans, `m` 4-6, `g` 7-9) : emoji en grand, lecture à voix haute, cadres `Cadre.KIDS` proposés en premier. L'accord pour le mur est alors formulé pour un parent. Défis sans danger : rien à escalader, avaler ou courir.
+- Laisser un mot (`settings.wordOn`) : carte imprimée pour quelqu'un, résolution de l'année, livre d'or écrit. Les cartes sont hors quota (3 au plus), jamais sur le mur, floutées côté hôte et gardées (`held`) jusqu'à la distribution si `settings.holdCards`. Absent de la borne.
+- Tirage au sort (`settings.friends`) : une ronde, donc chacun écrit et reçoit une carte. L'hôte ne voit que le nombre de tirages, pas qui a tiré qui.
+- Livre d'or : page `/livre`, à enregistrer en PDF puis à envoyer à la main. Aucun envoi automatique, l'appli est hors ligne.
 - Un nouveau décor ou une nouvelle police s'ajoute dans `cadre.js` **et** dans la liste autorisée de `cleanFrames` (`server.js`).
 
 ## État des tests

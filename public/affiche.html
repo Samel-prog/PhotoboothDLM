@@ -10,7 +10,7 @@
 .steps > div { flex: 1 1 240px; max-width: 320px; } .steps h2 { font-size: 1.6rem; margin-bottom: 10px; }
 .qr { background: #fff; padding: 26px 26px 26px 0; } .qr svg { display: block; width: 100%; height: auto; }
 .steps p { overflow-wrap: anywhere; font-size: .95rem; }
-@media print { body { background: #fff; } #form { display: none; } @page { size: A4; margin: 0; } #sheet { max-width: none; min-height: 100vh; margin: 0; } }
+@media print { :root { color-scheme: light; } html, body { background: #fff; } #form { display: none; } @page { size: A4; margin: 0; } #sheet { max-width: none; min-height: 100vh; margin: 0; } }
 </style></head><body>
 <div id="form"><label><span>Nom du Wi-Fi</span><input id="ssid" type="text" autocomplete="off"></label><label><span>Mot de passe du Wi-Fi</span><input id="pass" type="text" autocomplete="off"></label><label id="addrBox"><span>Adresse du mini-PC</span><select id="addr"></select></label><button class="go" onclick="print()">Imprimer l’affiche</button><p>Le Wi-Fi sert seulement à dessiner le QR code : il n’est enregistré nulle part.</p></div>
 <div id="sheet"><h1 id="t"></h1><p>Ta photo, imprimée en quelques secondes.</p><div class="steps"><div id="w" hidden><h2>1. Rejoins le Wi-Fi</h2><div class="qr" id="q1"></div><p id="wn"></p></div><div><h2 id="h2">Prends la pose</h2><div class="qr" id="q2"></div><p id="u"></p></div></div></div>

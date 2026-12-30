@@ -31,6 +31,15 @@ const DARES = [
   'En pleine bataille de boules de neige', 'La tête du Père Noël le 26 décembre', 'Pose de super-héros en équipe', 'Tout le monde regarde ailleurs',
   'Avec celui qui a le plus beau pull', 'Comme si vous étiez gelés', 'Le groupe de musique du siècle', 'Avec celui qui a cuisiné',
 ];
+// Un dessin en tete de ligne aide ceux qui ne savent pas lire. Rien a escalader, avaler ou courir.
+const KIDS = {
+  p: ['👋 Fais coucou !', '👃 Montre ton nez', '🐱 Fais le chat : miaou !', '🙈 Coucou, caché !', '👏 Tape dans tes mains', '😘 Envoie un bisou', '🐮 Comment fait la vache ?', '🤗 Un gros câlin',
+    '😛 Tire la langue', '👂 Où sont tes oreilles ?', '🐶 Fais le chien : ouaf !', '🙌 Lève les bras très haut', '😁 Montre tes dents', '🧸 Avec ton doudou'],
+  m: ['🦁 Rugis comme un lion', '🤖 Fais le robot', '😱 Ta plus grande grimace', '🦸 Pose de super-héros', '🐸 Fais la grenouille', '🗿 Ne bouge plus, tu es une statue !', '👑 Tu es le roi ou la reine', '🐘 Fais l’éléphant avec sa trompe',
+    '😴 Fais semblant de dormir', '🎅 Fais le Père Noël : ho ho ho !', '🦋 Vole comme un papillon', '🐧 Marche comme un pingouin', '🧙 Lance un sort magique', '❄️ Tu es un bonhomme de neige'],
+  g: ['🕵️ Agent secret en mission', '🎸 Rock star sur scène', '🧟 Le zombie le plus drôle', '🥷 Ta meilleure pose de ninja', '🤪 Fais rire un adulte', '🏆 Tu viens de gagner la coupe', '👨‍🚀 Tu marches sur la Lune', '🎁 Tu as reçu… des chaussettes',
+    '🪞 Fais le miroir avec quelqu’un', '😎 Le plus cool de la fête', '🦖 Un dinosaure à table', '🎬 L’affiche de ton film', '👯 Échange de rôle avec un adulte', '😇 Un ange… ou presque'],
+};
 const cleanDares = (v) => (Array.isArray(v) ? v : []).map((d) => String(d == null ? '' : d).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 60)).filter(Boolean).slice(0, 80);
 const rand = (n) => crypto.randomBytes(n).toString('hex');
 const defaults = () => ({
@@ -42,7 +51,7 @@ const defaults = () => ({
   settings: {
     title: 'Notre fête',
     subtitle: new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }),
-    quota: 3, paper: 500, simulation: true, printer: '', format: '10x15', collage: false, daresOn: true, dares: DARES, copyDir: '',
+    quota: 3, paper: 500, simulation: true, printer: '', format: '10x15', collage: false, daresOn: true, dares: DARES, kidsOn: true, kids: KIDS, wordOn: true, holdCards: true, friends: [], copyDir: '',
   },
   frames: [
     { id: 'blanc', label: 'Blanc', on: true, bg: '#ffffff', fg: '#000000', deco: '#7b5cff', m: 70, font: 'moderne', pattern: 'uni', text: true, images: {} },
@@ -51,6 +60,9 @@ const defaults = () => ({
     { id: 'iris', label: 'Irisé', on: true, bg: '#ffffff', fg: '#15102b', deco: '#7b5cff', m: 80, font: 'moderne', pattern: 'iris', text: true, images: {} },
   ],
   guests: {}, // id -> { name, bonus }
+  book: [], // { id, guest, kind, name, text, photo, at }
+  circle: [], // ronde du tirage au sort : chacun ecrit au suivant
+  draws: {}, // prenom -> { to, guest }
   photos: [], // { id, guest, name, layout, wall, status, at, error }
 });
 
@@ -187,7 +199,7 @@ function cleanFrames(list) {
     return {
       id: f.id, label: text(f.label, 18) || 'Sans nom', on: !!f.on, bg: color(f.bg, '#ffffff'), fg: color(f.fg, '#2a0e2c'), deco: color(f.deco, '#ff6f4e'),
       m: m < 40 ? 0 : Math.min(m, 180), font: one(f.font, ['moderne', 'elegante', 'manuscrite', 'retro', 'festive', 'neon', 'pixel']),
-      pattern: one(f.pattern, ['uni', 'confettis', 'pois', 'rayures', 'coeurs', 'iris', 'flocons', 'guirlande', 'pull', 'sucre', 'boules', 'paillettes', 'etoiles', 'sapins', 'aurore', 'memphis', 'pixels', 'vhs']), text: !!f.text, images,
+      pattern: one(f.pattern, ['uni', 'confettis', 'pois', 'rayures', 'coeurs', 'iris', 'flocons', 'guirlande', 'pull', 'sucre', 'boules', 'paillettes', 'etoiles', 'sapins', 'aurore', 'memphis', 'pixels', 'vhs', 'animaux', 'arcenciel', 'espace']), text: !!f.text, images,
     };
   });
   if (!frames.some((f) => f.on)) throw fail(400, 'Garde au moins un cadre proposé aux invités.');
@@ -202,7 +214,20 @@ function sweepFrameImages() {
   }
 }
 const quotaFor = (g) => g === KIOSK_ID ? 1e6 : state.settings.quota + ((state.guests[g] || {}).bonus || 0);
-const usedBy = (g) => state.photos.filter((p) => p.guest === g).length;
+const usedBy = (g) => state.photos.filter((p) => p.guest === g && !p.card).length; // les cartes sont offertes
+const MAX_CARDS = 3;
+const bookYear = () => { const d = new Date(); return d.getFullYear() + (d.getMonth() >= 9 ? 1 : 0); };
+// Une ronde melangee : tout le monde ecrit une carte et tout le monde en recoit une.
+function drawFriend(name) {
+  const names = state.settings.friends;
+  state.circle = state.circle.filter((n) => names.includes(n));
+  for (const n of names) if (!state.circle.includes(n)) {
+    const free = state.circle.map((x, i) => i).filter((i) => !state.draws[state.circle[i]]);
+    const at = free.length ? free[crypto.randomInt(free.length)] : state.circle.length - 1;
+    state.circle.splice(at + 1, 0, n);
+  }
+  return state.circle[(state.circle.indexOf(name) + 1) % state.circle.length];
+}
 
 function guestView(gid) {
   const waiting = state.photos.filter((p) => p.status === 'printing' || p.status === 'queued')
@@ -210,6 +235,9 @@ function guestView(gid) {
   return {
     title: state.settings.title, subtitle: state.settings.subtitle, paused: state.paused,
     frames: state.frames.filter((f) => f.on), format: state.settings.format, collage: state.settings.collage,
+    word: state.settings.wordOn, holdCards: state.settings.holdCards, friends: state.settings.wordOn ? state.settings.friends : [], year: bookYear(),
+    drawn: (Object.values(state.draws).find((d) => d.guest === gid) || {}).to || '',
+    kids: state.settings.kidsOn ? state.settings.kids : null,
     dares: state.settings.daresOn ? state.settings.dares : [],
     address: addresses()[0] || '', quota: quotaFor(gid), left: Math.max(0, quotaFor(gid) - usedBy(gid)),
     name: (state.guests[gid] || {}).name || '',
@@ -228,6 +256,7 @@ function adminView() {
   return {
     settings: state.settings, frames: state.frames, code: state.code, kiosk: state.kiosk, paused: state.paused, lastError: state.lastError, addresses: addresses(),
     photos: [...state.photos].reverse().map((p) => ({ ...p, isKiosk: p.guest === KIOSK_ID, guestUsed: usedBy(p.guest), guestQuota: quotaFor(p.guest) })),
+    book: state.book.length, draws: Object.keys(state.draws).length,
     guests: Object.keys(state.guests).filter((g) => g !== KIOSK_ID).length,
   };
 }
@@ -260,17 +289,40 @@ async function guestApi(req, res, url) {
     if (!size) throw fail(400, 'Cette image n’a pas pu être lue.');
     const F = FORMATS[state.settings.format];
     if (!(size.w === F.w && size.h === F.h) && !(size.w === F.h && size.h === F.w)) throw fail(409, 'L’hôte vient de changer le format du papier. Réessaie dans un instant.');
-    if (usedBy(gid) >= quotaFor(gid)) throw fail(429, 'Tu as utilisé tous tes tirages. L’hôte peut t’en rajouter.');
+    const card = url.searchParams.get('card') === '1' && state.settings.wordOn;
+    if (card && state.photos.filter((p) => p.guest === gid && p.card).length >= MAX_CARDS) throw fail(429, `Tu as déjà fait ${MAX_CARDS} cartes, c’est le maximum.`);
+    if (!card && usedBy(gid) >= quotaFor(gid)) throw fail(429, 'Tu as utilisé tous tes tirages. L’hôte peut t’en rajouter.');
     if (state.photos.filter((p) => p.status === 'queued').length >= MAX_WAITING) throw fail(429, 'La file est pleine, réessaie dans quelques minutes.');
     fs.writeFileSync(photoFile(id), body);
     const name = text(url.searchParams.get('name'), 24);
     if (gid !== KIOSK_ID) state.guests[gid].name = name;
     state.photos.push({
       id, guest: gid, name, layout: url.searchParams.get('layout') === 'collage' ? 'collage' : 'single',
-      wall: url.searchParams.get('wall') === '1', status: 'queued', at: new Date().toISOString(),
+      wall: !card && url.searchParams.get('wall') === '1', card, status: card && state.settings.holdCards ? 'held' : 'queued', at: new Date().toISOString(),
     });
     save(); backup(id); pump();
     return json(res, guestView(gid));
+  }
+  if (req.method === 'POST' && url.pathname === '/api/draw') {
+    if (!state.settings.wordOn || state.settings.friends.length < 3) throw fail(409, 'Le tirage au sort n’est pas ouvert.');
+    const name = text((await readJson(req)).me, 24);
+    if (!state.settings.friends.includes(name)) throw fail(400, 'Choisis ton prénom dans la liste.');
+    if (Object.values(state.draws).some((d) => d.guest === gid)) return json(res, guestView(gid));
+    if (Object.hasOwn(state.draws, name)) throw fail(409, `${name} a déjà tiré au sort sur un autre téléphone. Si c’est toi, demande à l’hôte.`);
+    state.draws[name] = { to: drawFriend(name), guest: gid }; save();
+    return json(res, guestView(gid));
+  }
+  if (req.method === 'POST' && url.pathname === '/api/book') {
+    if (!state.settings.wordOn) throw fail(409, 'Le livre d’or est fermé.');
+    const b = await readJson(req);
+    if (!/^[0-9a-f]{32}$/.test(b.id)) throw fail(400, 'Requête illisible.');
+    if (state.book.some((x) => x.id === b.id)) return json(res, { ok: true }); // renvoi apres une coupure
+    if (state.book.filter((x) => x.guest === gid).length >= 10) throw fail(429, 'Tu as déjà laissé 10 messages, c’est le maximum.');
+    const kind = b.kind === 'resolution' ? 'resolution' : 'mot', name = text(b.name, 24), body = text(String(b.text || '').replace(/\s+/g, ' '), kind === 'mot' ? 400 : 80);
+    if (!name || !body) throw fail(400, 'Il manque ton prénom ou ton message.');
+    const photo = state.photos.some((p) => p.id === b.photo && p.guest === gid && !p.card) ? b.photo : '';
+    state.book.push({ id: b.id, guest: gid, kind, name, text: body, photo, at: new Date().toISOString() }); save();
+    return json(res, { ok: true });
   }
   throw fail(404, 'Introuvable.');
 }
@@ -293,6 +345,7 @@ async function adminApi(req, res, url) {
   }
   if (!isAdmin(req)) throw fail(401, 'Connecte-toi.');
   if (req.method === 'GET' && url.pathname === '/api/admin/state') return json(res, adminView());
+  if (req.method === 'GET' && url.pathname === '/api/admin/book') return json(res, { title: state.settings.title, subtitle: state.settings.subtitle, year: bookYear(), book: state.book.map(({ guest, ...x }) => x) });
   if (req.method === 'GET' && url.pathname === '/api/admin/printers') {
     if (process.platform !== 'win32') return json(res, []);
     const out = await powershell(['-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Printer | ForEach-Object { $_.Name }'], 20000);
@@ -319,6 +372,8 @@ async function adminApi(req, res, url) {
         quota: int(b.quota, 1, 50, s.quota), paper: int(b.paper, 0, 5000, s.paper),
         simulation: b.simulation !== false, printer: text(b.printer, 200),
         format: Object.hasOwn(FORMATS, b.format) ? b.format : s.format, collage: !!b.collage,
+        wordOn: !!b.wordOn, holdCards: !!b.holdCards, friends: Array.isArray(b.friends) ? [...new Set(b.friends.map((n) => text(n, 24)).filter(Boolean))].slice(0, 80) : s.friends,
+        kidsOn: !!b.kidsOn, kids: b.kids && typeof b.kids === 'object' ? { p: cleanDares(b.kids.p), m: cleanDares(b.kids.m), g: cleanDares(b.kids.g) } : s.kids,
         daresOn: !!b.daresOn, dares: Array.isArray(b.dares) ? cleanDares(b.dares) : s.dares, copyDir: text(b.copyDir, 300),
       };
       break;
@@ -331,24 +386,30 @@ async function adminApi(req, res, url) {
     case '/api/admin/pause': state.paused = !!b.paused; if (!state.paused) state.lastError = ''; break;
     case '/api/admin/retry': {
       const p = find();
-      if (p.status !== 'error' && p.status !== 'printed') throw fail(409, 'Cette photo est déjà dans la file.');
+      if (!['error', 'printed', 'held'].includes(p.status)) throw fail(409, 'Cette photo est déjà dans la file.');
       p.status = 'queued'; delete p.error; break;
     }
+    case '/api/admin/cards': for (const p of state.photos) if (p.status === 'held') p.status = 'queued'; break;
+    case '/api/admin/redraw': state.draws = {}; state.circle = []; break;
+    case '/api/admin/book-delete': state.book = state.book.filter((x) => x.id !== b.id); break;
     case '/api/admin/bonus': { const g = state.guests[find().guest]; if (g) g.bonus = (g.bonus || 0) + 1; break; }
     case '/api/admin/wall': { const p = find(); p.wall = false; break; }
     case '/api/admin/delete': {
       const p = find();
       if (p.status === 'printing') throw fail(409, 'Tirage en cours, attends qu’il se termine.');
       state.photos = state.photos.filter((x) => x !== p);
+      for (const x of state.book) if (x.photo === p.id) x.photo = '';
       fs.rmSync(photoFile(p.id), { force: true }); break;
     }
     case '/api/admin/reset': {
       if (busy) throw fail(409, 'Un tirage est en cours, attends qu’il se termine.');
-      if (state.photos.length) {
-        fs.renameSync(PHOTOS, path.join(ARCHIVES, new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)));
+      if (state.photos.length || state.book.length) {
+        const old = path.join(ARCHIVES, new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19));
+        fs.renameSync(PHOTOS, old);
+        fs.writeFileSync(path.join(old, 'livre-dor.json'), JSON.stringify(state.book.map(({ guest, ...x }) => x), null, 1));
         fs.mkdirSync(PHOTOS, { recursive: true });
       }
-      state.photos = []; state.guests = {}; state.code = rand(4); state.paused = false; state.lastError = ''; break;
+      state.photos = []; state.book = []; state.draws = {}; state.circle = []; state.guests = {}; state.code = rand(4); state.paused = false; state.lastError = ''; break;
     }
     default: throw fail(404, 'Introuvable.');
   }
@@ -357,7 +418,7 @@ async function adminApi(req, res, url) {
 }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
-const PAGES = { '/': 'index.html', '/borne': 'index.html', '/admin': 'admin.html', '/cadres': 'cadres.html', '/mur': 'mur.html', '/affiche': 'affiche.html' };
+const PAGES = { '/': 'index.html', '/borne': 'index.html', '/admin': 'admin.html', '/cadres': 'cadres.html', '/livre': 'livre.html', '/mur': 'mur.html', '/affiche': 'affiche.html' };
 const ASSETS = new Set(fs.readdirSync(PUBLIC));
 
 const server = http.createServer(async (req, res) => {

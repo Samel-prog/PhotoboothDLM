@@ -10,6 +10,7 @@ function remembered(key, value) {
 }
 const code = remembered('fete', query.get('e')) || '', kioskCode = KIOSK ? remembered('borne', query.get('b')) || 'local' : '';
 
+let word = null; // { kind, name, to, text } : carte ou resolution en cours
 let me = null, layout = 'single', frame = '', look = 'naturel', tab = 'cadre', active = 0, shots = [], sending = false, current = null, blob = null;
 
 async function api(path, opts = {}) {
@@ -21,7 +22,7 @@ async function api(path, opts = {}) {
   return b;
 }
 const SCREENS = ['home', 'cam', 'edit', 'done', 'blocked'];
-function show(id) { for (const s of SCREENS) $(s).hidden = s !== id; $('veil').hidden = true; scrollTo(0, 0); if (id !== 'cam') stopCamera(); }
+function show(id) { for (const s of SCREENS) $(s).hidden = s !== id; $('veil').hidden = $('wordVeil').hidden = true; scrollTo(0, 0); if (id !== 'cam') stopCamera(); }
 const visible = () => SCREENS.find((s) => !$(s).hidden);
 
 // ---------- Tirage : 10x15 cm a 300 dpi, debout ou couche selon la photo (voir cadre.js) ----------
@@ -31,17 +32,18 @@ const format = () => Cadre.format(layout, shots[0]);
 const landscape = () => format() === 'couche';
 const size = () => Cadre.SIZES[format()];
 const POSES = 4;
-const choices = () => { const l = me.frames.filter((f) => Cadre.fits(f, format())); return l.length ? l : [PLAIN]; };
-const chosen = () => choices().find((f) => f.id === frame) || choices()[0];
+const choices = () => { const l = [...(kid ? Cadre.KIDS : []), ...me.frames].filter((f) => Cadre.fits(f, format())); return l.length ? l : [PLAIN]; };
+const chosen = () => { const f = choices().find((x) => x.id === frame) || choices()[0]; return word ? { ...f, text: true } : f; };
 const slots = () => Cadre.slots(chosen(), format());
-const render = (canvas, { f = chosen(), l = look, scale = 1, outline = false } = {}) => Cadre.render(canvas, f, format(), { shots, look: l, title: me.title, subtitle: dare || me.subtitle, scale, active: outline ? active : -1 });
+const render = (canvas, { f = chosen(), l = look, scale = 1, outline = false } = {}) => Cadre.render(canvas, f, format(), { shots, look: l, title: me.title, subtitle: dare || me.subtitle, scale, active: outline ? active : -1,
+  note: word && { head: word.kind === 'card' ? `Pour ${word.to}, de ${word.name}` : `${word.name} en ${me.year}`, body: word.text } });
 function ambient(c, src) { const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.drawImage(src, 0, 0, c.width, c.height); }
 const draw = () => render(cv, { outline: layout === 'collage' && tab === 'recadrer' });
 let framesKey = '';
 async function syncFrames() { // l'hote peut changer les cadres pendant la fete
   const key = JSON.stringify([me.frames, me.title, me.subtitle, me.format, me.collage]);
   if (key === framesKey) return;
-  framesKey = key; Cadre.setPaper(me.format); all('.seg').forEach((s) => { s.hidden = !me.collage; }); await Cadre.prepare(me.frames);
+  framesKey = key; Cadre.setPaper(me.format); all('[data-layout=single]').forEach((b) => { b.parentElement.hidden = !me.collage; }); await Cadre.prepare([...me.frames, ...(me.kids ? Cadre.KIDS : [])]);
   if (visible() === 'edit' && !fingers.size) refresh();
 }
 function fit() {
@@ -64,7 +66,7 @@ async function openCamera() {
 }
 async function snap() {
   if (shooting || !stream) return;
-  shooting = true; const run = camRun, n = layout === 'collage' ? POSES : 1, only = shots.length ? active : -1;
+  shooting = true; hush(); const run = camRun, n = layout === 'collage' ? POSES : 1, only = shots.length ? active : -1;
   $('cam').classList.add('shooting');
   for (let i = only < 0 ? 0 : only; i < (only < 0 ? n : only + 1); i++) {
     if (n > 1) { $('poseNo').hidden = false; $('poseNo').textContent = `Photo ${i + 1} sur ${n}`; }
@@ -80,21 +82,43 @@ async function snap() {
 $('snap').onclick = snap;
 $('camBack').onclick = () => { if (shots.length) edit(); else home(); };
 function shoot() { if (live) openCamera(); else $('fCam').click(); }
-all('[data-shoot]').forEach((b) => { b.onclick = () => { fresh(); shoot(); }; });
-$('pick').onclick = () => { fresh(); $('fLib').click(); };
+all('[data-shoot]').forEach((b) => { b.onclick = () => { word = null; fresh(); shoot(); }; });
+$('pick').onclick = () => { word = null; fresh(); $('fLib').click(); };
 // ---------- Defis ----------
-let dare = '', pack = [];
-function setDare(t) {
-  dare = t;
-  all('.dare').forEach((p) => { p.textContent = t; p.classList.remove('new'); if (t) { void p.offsetWidth; p.classList.add('new'); } });
-  all('[data-dare]').forEach((b) => { b.textContent = t ? 'Un autre défi' : 'Tirer un défi'; });
+// kid : '' pour les grands, sinon la tranche d'age (p = 1-3, m = 4-6, g = 7-9). Le dessin aide ceux qui ne lisent pas.
+let dare = '', kid = '', age = 'm', pack = [], packOf = '';
+const talk = 'speechSynthesis' in window;
+function hush() { if (talk) speechSynthesis.cancel(); }
+function setDare(line) {
+  hush();
+  const m = /^(\p{Extended_Pictographic}\S*)\s+(.+)$/u.exec(line), emo = m ? m[1] : ''; dare = m ? m[2] : line;
+  all('.dare').forEach((p) => {
+    p.replaceChildren(); p.classList.remove('new'); if (!dare) return;
+    if (emo) { const e = document.createElement('span'); e.className = 'emo'; e.textContent = emo; e.setAttribute('aria-hidden', 'true'); p.append(e); }
+    p.append(dare); void p.offsetWidth; p.classList.add('new');
+  });
+  dareButtons();
 }
-function drawDare() { // on epuise la pioche avant de revoir un defi
-  pack = pack.filter((d) => me.dares.includes(d));
-  if (!pack.length) pack = me.dares.filter((d) => d !== dare || me.dares.length === 1);
-  setDare(pack.splice(Math.floor(Math.random() * pack.length), 1)[0] || '');
+function dareButtons() {
+  if (!me) return;
+  all('[data-dare]').forEach((b) => { b.hidden = !me.dares.length; (b.querySelector('b') || b).textContent = kid ? 'Pour les grands' : dare ? 'Un autre défi' : 'Tirer un défi'; });
+  all('[data-kid]').forEach((b) => { b.hidden = !me.kids; (b.querySelector('b') || b).textContent = kid ? 'Un autre défi' : b.dataset.kid || 'Défi enfant'; });
+  document.body.classList.toggle('kid', !!kid); document.body.classList.toggle('has-dare', !!dare); all('.ages').forEach((s) => { s.hidden = !kid; }); all('[data-age]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.age === kid));
+  all('[data-listen]').forEach((b) => { b.hidden = !kid || !talk; });
+  $('wallText').textContent = kid ? 'Un parent est d’accord pour montrer la photo sur l’écran de la fête' : 'Montrer aussi ma photo sur l’écran de la fête';
 }
-all('[data-dare]').forEach((b) => { b.onclick = drawDare; });
+let lastLine = '';
+function drawDare(who) { // on epuise la pioche avant de revoir un defi
+  const list = (who ? (me.kids || {})[who] : me.dares) || []; kid = who;
+  if (packOf !== who) { pack = []; packOf = who; }
+  pack = pack.filter((d) => list.includes(d));
+  if (!pack.length) pack = list.filter((d) => d !== lastLine || list.length === 1);
+  lastLine = pack.splice(Math.floor(Math.random() * pack.length), 1)[0] || ''; setDare(lastLine);
+}
+all('[data-dare]').forEach((b) => { b.onclick = () => drawDare(''); });
+all('[data-kid]').forEach((b) => { b.onclick = () => drawDare(age); });
+all('[data-age]').forEach((b) => { b.onclick = () => { age = b.dataset.age; drawDare(age); }; });
+all('[data-listen]').forEach((b) => { b.onclick = () => { hush(); const u = new SpeechSynthesisUtterance(dare); u.lang = 'fr-FR'; u.rate = 0.9; speechSynthesis.speak(u); }; });
 function setLayout(l) { layout = l; all('[data-layout]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.layout === l)); }
 all('[data-layout]').forEach((b) => { b.onclick = () => setLayout(b.dataset.layout); });
 if (KIOSK) addEventListener('keydown', (e) => { // un simple bouton USB envoie Espace ou Entree
@@ -123,7 +147,7 @@ function edit() {
 }
 function refresh() {
   const m = missing(), full = m < 0;
-  $('step').textContent = full ? (dare ? 'Défi relevé\u00a0!' : 'Ta photo est belle\u00a0!') : `${m} photo${m > 1 ? 's' : ''} sur ${POSES}`;
+  $('step').textContent = full ? (word ? (word.kind === 'card' ? 'Ta carte' : 'Ta résolution') : kid ? 'Bravo\u00a0!' : dare ? 'Défi relevé\u00a0!' : 'Ta photo est belle\u00a0!') : `${m} photo${m > 1 ? 's' : ''} sur ${POSES}`;
   $('next').hidden = full; $('next').textContent = `Prendre la photo ${m + 1}`;
   $('redo').hidden = !KIOSK; $('back').hidden = KIOSK; $('print').hidden = !full; $('thumbs').classList.toggle('wide', landscape());
   document.querySelector('.panel').hidden = !full;
@@ -136,7 +160,7 @@ function refresh() {
     const isFrame = tab === 'cadre', items = isFrame ? choices().map((f) => [f.id, f]) : Object.entries(LOOKS);
     $('thumbs').replaceChildren(...items.map(([k, v]) => {
       const b = document.createElement('button'), t = document.createElement('canvas');
-      render(t, { scale: 0.2, ...(isFrame ? { f: v } : { l: k }) });
+      render(t, { scale: 0.2, ...(isFrame ? { f: word ? { ...v, text: true } : v } : { l: k }) });
       b.append(t, isFrame ? v.label : v); b.setAttribute('aria-pressed', k === (isFrame ? chosen().id : look));
       b.onclick = () => { const x = $('thumbs').scrollLeft; if (isFrame) frame = k; else look = k; refresh(); $('thumbs').scrollLeft = x; }; return b;
     }));
@@ -179,9 +203,10 @@ $('redo').onclick = () => { if (!sending) home(); };
 
 // ---------- Envoi ----------
 function error(m) { $('err').textContent = m || ''; $('err').hidden = !m; }
-$('print').onclick = () => { error(''); $('name').value = me.name; all('.ask').forEach((x) => { x.hidden = KIOSK; }); $('veil').hidden = false; if (KIOSK) send(); else $('send').focus(); };
+$('print').onclick = () => { error(''); $('name').value = me.name; all('.ask').forEach((x) => { x.hidden = KIOSK || !!word; }); if (word && word.kind === 'resolution') $('wall').closest('label').hidden = false;
+  $('bookAsk').hidden = !(word && word.kind === 'resolution'); $('inBook').checked = false; $('shT').textContent = word && word.kind === 'card' ? 'On envoie la carte ?' : 'On l’imprime ?'; $('veil').hidden = false; if (KIOSK) send(); else $('send').focus(); };
 $('cancel').onclick = () => { if (!sending) $('veil').hidden = true; };
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('veil').hidden) $('cancel').click(); });
+addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (!$('veil').hidden) $('cancel').click(); $('wordVeil').hidden = true; });
 let retryId = null, retryKey = '';
 async function send() {
   if (sending) return;
@@ -195,9 +220,11 @@ async function send() {
     // Meme image renvoyee apres une coupure : meme identifiant, donc un seul tirage.
     const digest = new Uint8Array(await b.arrayBuffer()).reduce((h, v) => (h * 31 + v) | 0, 7) + ':' + b.size;
     if (digest !== retryKey) { retryKey = digest; retryId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join(''); }
-    const id = retryId, q = new URLSearchParams({ id, layout, name: KIOSK ? '' : $('name').value.trim(), wall: !KIOSK && $('wall').checked ? '1' : '0' });
+    const id = retryId, q = new URLSearchParams({ id, layout, name: KIOSK ? '' : word ? word.name : $('name').value.trim(), wall: !KIOSK && $('wall').checked ? '1' : '0', card: word && word.kind === 'card' ? '1' : '0' });
     me = await api('/api/photos?' + q, { method: 'POST', body: b });
+    if (word && word.kind === 'resolution' && $('inBook').checked) await postBook('resolution', word.name, word.text, id).catch(() => alert('Ta photo est bien partie, mais pas le livre d’or. Ajoute ta résolution depuis « Laisser un mot ».'));
     retryKey = ''; current = id; blob = b; shots = [];
+    if (word) { texts[word.kind] = ''; if (word.kind === 'card') $('wTo').value = ''; }
     $('outImg').src = `/photos/${id}.jpg`; $('out').className = 'out';
     $('share').hidden = KIOSK; $('keep').hidden = !KIOSK || !me.address;
     if (KIOSK && me.address) { const z = qrcode(0, 'M'); z.addData(`${me.address}/photos/${id}.jpg`); z.make(); $('keepQr').innerHTML = z.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
@@ -207,11 +234,74 @@ async function send() {
 }
 $('send').onclick = send;
 
+// ---------- Laisser un mot : carte, resolution, livre d'or ----------
+const IDEAS = [
+  'Répondre aux messages avant 2028', 'Arrêter de dire « on se fait ça bientôt »', 'Aller au sport au moins une fois', 'Ne plus acheter de plantes que je vais tuer', 'Apprendre à cuisiner autre chose que des pâtes',
+  'Voir les copains plus souvent', 'Arriver à l’heure, ou au moins le même jour', 'Dormir avant minuit, sauf ce soir', 'Trier les 14 000 photos de mon téléphone', 'Dire oui à une aventure imprévue',
+  'Appeler ma famille sans raison', 'Finir un livre commencé en 2024', 'Moins d’écran, plus d’apéros', 'Oser enfin ce projet', 'Garder ces résolutions jusqu’au 3 janvier',
+];
+const KINDS = {
+  card: { max: 80, label: 'Ton mot', go: 'Prendre la photo', hint: () => 'Ton mot est imprimé sur ta photo. Cette carte ne compte pas dans tes tirages. ' + (me.holdCards ? 'L’hôte l’imprime au moment de la distribution, et peut la voir.' : 'Elle sort tout de suite, et l’hôte peut la voir.') },
+  resolution: { max: 80, label: 'Ta résolution', go: 'Prendre la photo', hint: () => `Imprimée sur ta photo, pour que personne ne l’oublie en ${me.year}.` },
+  mot: { max: 400, label: 'Ton message', go: 'Ajouter au livre d’or', hint: () => 'Personne ne le lit ce soir. L’hôte enverra le livre d’or à tous les invités après la fête.' },
+};
+const texts = { card: '', resolution: '', mot: '' }; let kind = 'card', bookId = null, bookKey = '';
+const hexId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join('');
+function postBook(k, name, body, photo = '') { // meme message renvoye : meme identifiant, donc un seul ajout
+  const key = [k, name, body, photo].join('|'); if (key !== bookKey) { bookKey = key; bookId = hexId(); }
+  return api('/api/book', { method: 'POST', body: JSON.stringify({ id: bookId, kind: k, name, text: body, photo }) });
+}
+function wordError(m) { $('wErr').textContent = m || ''; $('wErr').hidden = !m; if (m) $('wErr').scrollIntoView({ block: 'center' }); }
+function count() { $('wCount').textContent = `${$('wText').value.length} / ${KINDS[kind].max}`; }
+function wordKind(k) {
+  kind = k; const K = KINDS[k]; wordError('');
+  all('[data-kind]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.kind === k));
+  $('wHint').textContent = K.hint(); $('wLabel').textContent = K.label; $('wText').maxLength = K.max; $('wText').value = texts[k]; $('wGo').textContent = K.go; count();
+  $('wToBox').hidden = k !== 'card'; $('wWho').hidden = true; $('wIdea').hidden = k !== 'resolution'; $('wBook').hidden = k !== 'resolution'; $('wDraw').hidden = me.friends.length < 3;
+  $('wGo').hidden = k === 'resolution' && !me.left;
+}
+$('word').onclick = () => { if (!$('wName').value) $('wName').value = me.name; $('wordVeil').hidden = false; wordKind(kind); };
+$('wClose').onclick = () => { $('wordVeil').hidden = true; };
+all('[data-kind]').forEach((b) => { b.onclick = () => wordKind(b.dataset.kind); });
+for (const i of ['wName', 'wTo']) $(i).oninput = () => wordError('');
+$('wText').oninput = () => { wordError(''); texts[kind] = $('wText').value; count(); };
+let ideas = [];
+$('wIdea').onclick = () => { if (!ideas.length) ideas = [...IDEAS]; $('wText').value = texts.resolution = ideas.splice(Math.floor(Math.random() * ideas.length), 1)[0]; count(); };
+function drawnFor(to) { $('wTo').value = to; $('wWho').hidden = true; $('wDraw').textContent = `Tu as tiré ${to}`; }
+async function drawAs(name) {
+  wordError('');
+  try { me = await api('/api/draw', { method: 'POST', body: JSON.stringify({ me: name }) }); $('wName').value = name; drawnFor(me.drawn); }
+  catch (e) { wordError(e.message); }
+}
+$('wDraw').onclick = () => {
+  if (me.drawn) return drawnFor(me.drawn);
+  $('wWho').hidden = false;
+  $('wWho').lastElementChild.replaceChildren(...me.friends.map((n) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => drawAs(n); return b; }));
+};
+function wordReady() {
+  const name = $('wName').value.trim(), to = $('wTo').value.trim(), body = $('wText').value.replace(/\s+/g, ' ').trim();
+  const lack = !name ? ['wName', 'Écris ton prénom.'] : kind === 'card' && !to ? ['wTo', 'Pour qui est cette carte ?'] : !body ? ['wText', 'Écris ton message.'] : null;
+  if (lack) { wordError(lack[1]); $(lack[0]).focus(); return null; }
+  wordError(''); return { kind, name, to, text: body };
+}
+async function toBook(w) {
+  $('wGo').disabled = $('wBook').disabled = true;
+  try { await postBook(w.kind, w.name, w.text); texts[w.kind] = ''; $('wText').value = ''; count(); $('wHint').textContent = 'C’est dans le livre d’or, merci ! Tu peux en écrire un autre ou fermer.'; $('wHint').scrollIntoView({ block: 'center' }); }
+  catch (e) { wordError(e.message); } finally { $('wGo').disabled = $('wBook').disabled = false; }
+}
+$('wGo').onclick = () => {
+  const w = wordReady(); if (!w) return;
+  if (kind === 'mot') return toBook(w);
+  word = w; kid = ''; setDare(''); setLayout('single'); fresh(); $('wordVeil').hidden = true; shoot();
+};
+$('wBook').onclick = () => { const w = wordReady(); if (w) toBook(w); };
+
 // ---------- Suivi ----------
 const minutes = (s) => (s < 60 ? `environ ${s} secondes` : `environ ${Math.round(s / 60)} min`);
 function label(p) {
-  if (p.status === 'printed') return ['Elle est prête !', 'Va la chercher à l’imprimante.'];
+  if (p.status === 'printed') return ['Elle est prête\u00a0!', 'Va la chercher à l’imprimante.'];
   if (p.status === 'printing') return ['Ça imprime…', 'Encore quelques secondes.'];
+  if (p.status === 'held') return ['Ta carte est au chaud', 'L’hôte l’imprimera au moment de la distribution.'];
   if (p.status === 'error') return ['Petit souci', 'Ta photo est gardée. L’hôte va relancer le tirage.'];
   if (me.paused) return ['En pause', 'Ta photo sortira à la reprise.'];
   return [p.position <= 1 ? 'C’est ton tour' : `${p.position - 1} avant toi`, `Ta photo sort dans ${minutes(p.wait)}.`];
@@ -232,11 +322,11 @@ $('share').onclick = async () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'photobooth.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 };
 function homeText() {
-  $('title').textContent = $('camTitle').textContent = me.title; $('subtitle').textContent = $('camSub').textContent = me.subtitle; document.title = me.title;
-  $('left').textContent = me.left ? `Encore ${me.left} tirage${me.left > 1 ? 's' : ''} pour toi` : 'Tous tes tirages sont utilisés. L’hôte peut t’en rajouter.';
-  $('left').hidden = $('pick').hidden = $('mine').hidden = KIOSK; $('camBack').hidden = KIOSK;
-  all('#home button').forEach((b) => { b.disabled = !me.left; });
-  $('paused').hidden = !me.paused; all('[data-dare]').forEach((b) => { b.hidden = !me.dares.length; }); if (dare && !me.dares.length) setDare('');
+  $('title').textContent = $('camTitle').textContent = me.title; $('camSub').textContent = me.subtitle; document.title = me.title;
+  $('left').innerText = `Encore\n${me.left} tirage${me.left > 1 ? 's' : ''}`; $('left').hidden = KIOSK || !me.left; $('none').hidden = !!me.left;
+  $('pick').hidden = KIOSK; $('mineBtn').hidden = KIOSK || !me.photos.length; $('mineBtn').textContent = `Mes photos (${me.photos.length})`; $('camBack').hidden = KIOSK;
+  all('#home button').forEach((b) => { b.disabled = !me.left && !['word', 'mineBtn'].includes(b.id); }); $('word').hidden = KIOSK || !me.word;
+  $('paused').hidden = !me.paused; if (dare && !(kid ? me.kids : me.dares.length)) { kid = ''; setDare(''); } dareButtons();
   const key = JSON.stringify([me.photos, me.paused]);
   if (KIOSK || $('mine').dataset.key === key) return;
   $('mine').dataset.key = key;
@@ -244,7 +334,8 @@ function homeText() {
     const a = document.createElement('a'), i = new Image(); i.src = a.href = `/photos/${p.id}.jpg`; i.alt = 'Enregistrer cette photo'; a.download = 'photobooth.jpg'; a.append(i, label(p)[0]); return a;
   }));
 }
-function home() { current = null; blob = null; fresh(); setDare(''); setLayout('single'); homeText(); if (KIOSK && live) openCamera(); else show('home'); }
+$('mineBtn').onclick = () => { const open = $('mine').hidden; $('mine').hidden = !open; $('mineBtn').setAttribute('aria-expanded', open); if (open) $('mine').scrollIntoView({ block: 'end', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+function home() { current = null; blob = null; fresh(); word = null; kid = ''; setDare(''); setLayout('single'); homeText(); if (KIOSK && live) openCamera(); else show('home'); }
 
 // Borne : retour a l'accueil si plus personne ne touche l'ecran.
 let touched = Date.now();
